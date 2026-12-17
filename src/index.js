@@ -20,7 +20,6 @@ let isShuttingDown = false;
 app.disable("x-powered-by");
 app.use(express.json({ limit: "100kb" }));
 
-// Main health route
 app.get("/", (req, res) => {
   res.status(200).json({
     bot: config.BOT_NAME,
@@ -32,20 +31,17 @@ app.get("/", (req, res) => {
 
 // Railway health check
 app.get("/health", (req, res) => {
-  const ready = whatsappStatus === "connected";
-
-  res.status(ready ? 200 : 503).json({
-    status: ready ? "ok" : "starting",
+  res.status(200).json({
+    status: "ok",
     bot: config.BOT_NAME,
     whatsapp: whatsappStatus
   });
 });
 
-// Start HTTP server
 function startServer() {
   return new Promise((resolve, reject) => {
     server = app.listen(config.PORT, "0.0.0.0", () => {
-      logger.info(`HTTP server running on port ${config.PORT}`);
+      logger.info(`Server running on port ${config.PORT}`);
       resolve();
     });
 
@@ -53,8 +49,11 @@ function startServer() {
   });
 }
 
-// Attach WhatsApp events
 function attachWhatsAppEvents(socket) {
+  sock = socket;
+
+  whatsappStatus = "connecting";
+
   socket.ev.on("connection.update", async (update) => {
     if (update.qr) {
       try {
@@ -65,6 +64,7 @@ function attachWhatsAppEvents(socket) {
 
         console.log("\nScan this QR code using WhatsApp:\n");
         console.log(qr);
+
       } catch (error) {
         logger.error("QR generation failed", {
           error: error.message
@@ -79,12 +79,12 @@ function attachWhatsAppEvents(socket) {
 
     if (update.connection === "open") {
       whatsappStatus = "connected";
-      logger.info("WhatsApp connected successfully!");
+      logger.info("SHAHZAD MD is online!");
     }
 
     if (update.connection === "close") {
       whatsappStatus = "disconnected";
-      logger.warn("WhatsApp connection closed");
+      logger.warn("WhatsApp disconnected");
     }
   });
 
@@ -99,33 +99,28 @@ function attachWhatsAppEvents(socket) {
   });
 }
 
-// Start bot
 async function startBot() {
   try {
-    logger.info("================================");
+    logger.info("==============================");
     logger.info(`Starting ${config.BOT_NAME}`);
     logger.info(`Version: ${config.VERSION}`);
-    logger.info("================================");
+    logger.info("==============================");
 
     await startServer();
 
-    sock = await connectWhatsApp();
+    await connectWhatsApp(attachWhatsAppEvents);
 
-    attachWhatsAppEvents(sock);
+    logger.info("Bot startup process completed");
 
-    logger.info("SHAHZAD MD startup completed");
   } catch (error) {
     whatsappStatus = "error";
 
     logger.error("Bot startup failed", {
       error: error.stack || error.message
     });
-
-    process.exitCode = 1;
   }
 }
 
-// Graceful shutdown
 async function shutdown(signal) {
   if (isShuttingDown) return;
 
@@ -135,9 +130,7 @@ async function shutdown(signal) {
   logger.warn(`Received ${signal}. Shutting down...`);
 
   try {
-    if (sock?.ws) {
-      sock.ws.close();
-    }
+    connectWhatsApp.stopWhatsApp();
 
     if (server) {
       await new Promise((resolve) => {
@@ -147,6 +140,7 @@ async function shutdown(signal) {
 
     logger.info("Bot stopped safely");
     process.exit(0);
+
   } catch (error) {
     logger.error("Shutdown error", {
       error: error.message
