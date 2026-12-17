@@ -6,62 +6,132 @@ const {
   DisconnectReason
 } = require("@whiskeysockets/baileys");
 
-const pino = require("pino");
 const path = require("path");
+const fs = require("fs");
+const pino = require("pino");
 
-const SESSION_PATH = path.join(
-  process.cwd(),
-  "data",
-  "session"
-);
+const logger = require("./utils/logger");
+
+const SESSION_DIR = path.join(process.cwd(), "data", "session");
+
+let currentSocket = null;
+let reconnectTimer = null;
+let isConnecting = false;
+let shouldReconnect = true;
+
+fs.mkdirSync(SESSION_DIR, { recursive: true });
 
 async function connectWhatsApp() {
-  const { state, saveCreds } =
-    await useMultiFileAuthState(SESSION_PATH);
+  if (isConnecting) {
+    return currentSocket;
+  }
 
-  const { version } = await fetchLatestBaileysVersion();
+  isConnecting = true;
 
-  const sock = makeWASocket({
-    version,
-    auth: state,
-    logger: pino({ level: "silent" }),
-    printQRInTerminal: false,
-    browser: ["SHAHZAD-MD", "Chrome", "1.0.0"],
-    markOnlineOnConnect: false,
-    syncFullHistory: false
-  });
+  try {
+    const { state, saveCreds } =
+      await useMultiFileAuthState(SESSION_DIR);
 
-  sock.ev.on("creds.update", saveCreds);
+    const { version } = await fetchLatestBaileysVersion();
 
-  sock.ev.on("connection.update", async (update) => {
-    const { connection, lastDisconnect } = update;
+    const sock = makeWASocket({
+      version,
+      auth: state,
+      logger: pino({ level: "silent" }),
+      printQRInTerminal: false,
+      browser: ["SHAHZAD-MD", "Chrome", "1.0.0"],
+      markOnlineOnConnect: false,
+      syncFullHistory: false,
+      generateHighQualityLinkPreview: false
+    });
 
-    if (connection === "connecting") {
-      console.log("Connecting to WhatsApp...");
-    }
+    currentSocket = sock;
 
-    if (connection === "open") {
-      console.log("SHAHZAD-MD connected successfully!");
-    }
+    sock.ev.on("creds.update", saveCreds);
 
-    if (connection === "close") {
-      const statusCode =
-        lastDisconnect?.error?.output?.statusCode;
+    sock.ev.on("connection.update", (update) => {
+      const { connection, lastDisconnect } = update;
 
-      console.log("WhatsApp connection closed:", statusCode);
-
-      if (statusCode !== DisconnectReason.loggedOut) {
-        console.log("Reconnecting...");
-        setTimeout(() => {
-          connectWhatsApp().catch(console.error);
-        }, 5000);
-      } else {
-        console.log("Session logged out. Pair again.");
+      if (connection === "connecting") {
+        logger.info("WhatsApp connecting...");
       }
-    }
-  });
 
-  return sock;
+      if (connection === "open") {
+        logger.info("WhatsApp connected!");
+      }
+
+      if (connection === "close") {
+        const statusCode =
+          lastDisconnect?.error?.output?.statusCode;
+
+        const loggedOut =
+          statusCode === DisconnectReason.loggedOut;
+
+        logger.warn("WhatsApp connection closed", {
+          statusCode,
+          loggedOut
+        });
+
+        currentSocket = null;
+
+        if (loggedOut) {
+          shouldReconnect = false;
+          logger.error(
+            "WhatsApp logged out. Delete old session and pair again."
+          );
+          return;
+        }
+
+        if (shouldReconnect) {
+          scheduleReconnect();
+        }
+      }
+    });
+
+    return sock;
+  } catch (error) {
+    logger.error("WhatsApp connection error", {
+      error: error.stack || error.message
+    });
+
+    scheduleReconnect();
+    throw error;
+  } finally {
+    isConnecting = false;
+  }
+}
+
+function scheduleReconnect() {
+  if (!shouldReconnect || reconnectTimer) return;
+
+  reconnectTimer = setTimeout(async () => {
+    reconnectTimer = null;
+
+    try {
+      logger.info("Reconnecting WhatsApp...");
+      await connectWhatsApp();
+    } catch (error) {
+      logger.error("Reconnect failed", {
+        error: error.message
+      });
+    }
+  }, 5000);
+}
+
+function stopWhatsApp() {
+  shouldReconnect = false;
+
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
+  if (currentSocket?.ws) {
+    currentSocket.ws.close();
+  }
+
+  currentSocket = null;
 }
 
 module.exports = connectWhatsApp;
+module.exports.stopWhatsApp = stopWhatsApp;
