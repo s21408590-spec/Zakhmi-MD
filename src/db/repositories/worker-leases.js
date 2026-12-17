@@ -7,7 +7,12 @@ async function acquireWorkerLease(sessionId, workerId) {
   const result = await query(
     `INSERT INTO worker_leases
        (session_id, worker_id, locked_until, updated_at)
-     VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 second'), NOW())
+     VALUES (
+       $1,
+       $2,
+       NOW() + ($3 * INTERVAL '1 second'),
+       NOW()
+     )
      ON CONFLICT (session_id)
      DO UPDATE SET
        worker_id = EXCLUDED.worker_id,
@@ -40,7 +45,8 @@ async function renewWorkerLease(sessionId, workerId) {
 async function releaseWorkerLease(sessionId, workerId) {
   const result = await query(
     `DELETE FROM worker_leases
-     WHERE session_id = $1 AND worker_id = $2
+     WHERE session_id = $1
+       AND worker_id = $2
      RETURNING session_id`,
     [sessionId, workerId]
   );
