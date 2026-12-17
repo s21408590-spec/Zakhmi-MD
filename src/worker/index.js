@@ -1,17 +1,202 @@
 
 require("dotenv").config();
 
-const IORedis = require("ioredis");
 const { Worker } = require("bullmq");
+const redis = require("../queue/redis");
 
 const {
   claimSession,
+  renewSessionLease,
   releaseSession
 } = require("./session-manager");
 
+const {
+  connectWhatsAppSession
+} = require("./whatsapp-connection");
+
+const {
+  updateSessionStatus,
+  getSessionById
+} = require("../db/repositories/sessions");
+
+const { closeDatabase } = require("../db/pool");
+
 const workerId =
-  process.env.WORKER_ID ||
-  `worker-${process.pid}`;
+  process.env.WORKER_ID || `worker-${process.pid}`;
+
+const concurrency = Math.max(
+  1,
+  Math.min(
+    Number(process.env.WORKER_CONCURRENCY || 5),
+    20
+  )
+);
+
+const activeSessions = new Map();
+
+let shuttingDown = false;
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function runSession(sessionId) {
+  const claim = await claimSession(sessionId, workerId);
+
+  if (!claim.claimed) {
+    console.log(
+      `Session not claimed: ${sessionId} (${claim.reason})`
+    );
+
+    return claim;
+  }
+
+  let currentConnection = null;
+  let leaseLost = false;
+  let heartbeatBusy = false;
+  let reconnectAttempt = 0;
+
+  const heartbeat = setInterval(async () => {
+    if (heartbeatBusy || shuttingDown) return;
+
+    heartbeatBusy = true;
+
+    try {
+      const renewed = await renewSessionLease(
+        sessionId,
+        workerId
+      );
+
+      if (!renewed) {
+        leaseLost = true;
+
+        if (currentConnection) {
+          await currentConnection.close();
+        }
+      }
+    } catch (error) {
+      console.error(
+        `Lease renewal failed for ${sessionId}:`,
+        error.message
+      );
+    } finally {
+      heartbeatBusy = false;
+    }
+  }, 20000);
+
+  activeSessions.set(sessionId, {
+    close: async () => {
+      if (currentConnection) {
+        await currentConnection.close();
+      }
+    }
+  });
+
+  try {
+    const session = await getSessionById(sessionId);
+
+    if (!session) {
+      throw new Error("WhatsApp session was not found.");
+    }
+
+    while (!shuttingDown && !leaseLost) {
+      reconnectAttempt += 1;
+
+      console.log(
+        `Connecting session ${sessionId}; attempt ${reconnectAttempt}`
+      );
+
+      currentConnection = await connectWhatsAppSession({
+        sessionId,
+        phoneNumber: session.phone_number,
+        workerId,
+
+        onPairingCode: async (code) => {
+          // Private internal Redis event. Never print pairing codes in logs.
+          await redis.publish(
+            "shahzad:pairing-code",
+            JSON.stringify({
+              sessionId,
+              visitorId: claim.visitorId,
+              code,
+              createdAt: new Date().toISOString()
+            })
+          );
+        },
+
+        onStatus: async (status) => {
+          if (status === "connected") {
+            reconnectAttempt = 0;
+          }
+        }
+      });
+
+      const result = await currentConnection.waitUntilClosed();
+
+      currentConnection = null;
+
+      if (shuttingDown || leaseLost) break;
+
+      if (result.loggedOut) {
+        console.log(`Session logged out: ${sessionId}`);
+        break;
+      }
+
+      if (reconnectAttempt >= 8) {
+        throw new Error(
+          "Reconnect limit reached for this session."
+        );
+      }
+
+      const delay = Math.min(
+        2000 * Math.pow(2, reconnectAttempt - 1),
+        30000
+      );
+
+      await wait(delay);
+    }
+
+    if (leaseLost) {
+      throw new Error("Worker session lease was lost.");
+    }
+
+    return {
+      success: true,
+      sessionId,
+      stopped: true
+    };
+  } catch (error) {
+    console.error(
+      `Session worker error (${sessionId}):`,
+      error.message
+    );
+
+    try {
+      await updateSessionStatus(
+        sessionId,
+        "error",
+        workerId
+      );
+    } catch (statusError) {
+      console.error(
+        "Could not update session status:",
+        statusError.message
+      );
+    }
+
+    throw error;
+  } finally {
+    clearInterval(heartbeat);
+
+    if (currentConnection) {
+      await currentConnection.close();
+    }
+
+    activeSessions.delete(sessionId);
+
+    await releaseSession(sessionId, workerId);
+  }
+}
 
 if (!process.env.REDIS_URL) {
   throw new Error("REDIS_URL is missing.");
@@ -20,11 +205,6 @@ if (!process.env.REDIS_URL) {
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is missing.");
 }
-
-const redis = new IORedis(process.env.REDIS_URL, {
-  maxRetriesPerRequest: null,
-  enableReadyCheck: true
-});
 
 const sessionWorker = new Worker(
   "whatsapp-sessions",
@@ -39,46 +219,24 @@ const sessionWorker = new Worker(
       throw new Error("sessionId is required.");
     }
 
-    const result = await claimSession(
-      sessionId,
-      workerId
-    );
-
-    if (!result.claimed) {
-      return result;
-    }
-
-    try {
-      console.log(
-        `Session lease checked: ${sessionId} on ${workerId}`
-      );
-
-      return {
-        success: true,
-        claimed: true,
-        sessionId,
-        workerId
-      };
-    } finally {
-      await releaseSession(sessionId, workerId);
-    }
+    return runSession(sessionId);
   },
   {
     connection: redis,
-    concurrency: Number(
-      process.env.WORKER_CONCURRENCY || 5
-    ),
-    lockDuration: 30000
+    concurrency,
+    lockDuration: 60000,
+    stalledInterval: 30000,
+    maxStalledCount: 2
   }
 );
 
 sessionWorker.on("completed", (job) => {
-  console.log(`Worker job completed: ${job.id}`);
+  console.log(`Session job completed: ${job.id}`);
 });
 
 sessionWorker.on("failed", (job, error) => {
   console.error(
-    `Worker job failed: ${job?.id || "unknown"}`,
+    `Session job failed: ${job?.id || "unknown"}`,
     error.message
   );
 });
@@ -87,22 +245,35 @@ sessionWorker.on("error", (error) => {
   console.error("Worker error:", error.message);
 });
 
-console.log(`SHAHZAD MD Worker started: ${workerId}`);
+console.log(
+  `SHAHZAD MD Worker started: ${workerId} (concurrency ${concurrency})`
+);
 
 async function shutdown(signal) {
+  if (shuttingDown) return;
+
+  shuttingDown = true;
+
   console.log(`Worker shutting down: ${signal}`);
 
   try {
+    const closing = [];
+
+    for (const session of activeSessions.values()) {
+      closing.push(session.close());
+    }
+
+    await Promise.allSettled(closing);
     await sessionWorker.close();
     await redis.quit();
-
-    const { closeDatabase } = require("../db/pool");
     await closeDatabase();
+
+    console.log("Worker shutdown complete.");
+    process.exit(0);
   } catch (error) {
     console.error("Worker shutdown error:", error.message);
+    process.exit(1);
   }
-
-  process.exit(0);
 }
 
 process.once("SIGINT", () => shutdown("SIGINT"));
