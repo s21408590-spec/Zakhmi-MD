@@ -1,44 +1,36 @@
 
 require("dotenv").config();
 
-function required(name, fallback = "") {
-  return process.env[name]?.trim() || fallback;
-}
-
-function normalizeNumber(number) {
-  return String(number || "").replace(/\D/g, "");
+function normalizeNumber(number = "") {
+  return String(number).replace(/\D/g, "");
 }
 
 const config = {
-  BOT_NAME: required("BOT_NAME", "SHAHZAD MD"),
-  OWNER_NAME: required("OWNER_NAME", "Shahzad Zakhmi 007"),
-  PREFIX: required("BOT_PREFIX", "."),
-  VERSION: required("BOT_VERSION", "1.0.0"),
+  BOT_NAME: process.env.BOT_NAME || "SHAHZAD MD",
+  OWNER_NAME: process.env.OWNER_NAME || "Shahzad Zakhmi 007",
+  DASHBOARD_NAME: process.env.DASHBOARD_NAME || "SHAHZAD MD",
+
+  PREFIX: process.env.BOT_PREFIX || ".",
+  VERSION: process.env.BOT_VERSION || "007 V2.0",
 
   OWNER_NUMBER: normalizeNumber(
-    required("OWNER_NUMBER")
+    process.env.OWNER_NUMBER || ""
   ),
 
-  DEFAULT_MODE: required("DEFAULT_MODE", "PUBLIC").toUpperCase(),
+  DEFAULT_MODE:
+    (process.env.DEFAULT_MODE || "PUBLIC").toUpperCase(),
 
-  TIMEZONE: required("TIMEZONE", "Asia/Karachi"),
+  TIMEZONE: process.env.TIMEZONE || "Asia/Karachi",
 
-  CHANNEL_URL: required("OFFICIAL_CHANNEL_URL"),
-  CHANNEL_JID: required("CHANNEL_JID"),
+  CHANNEL_URL: process.env.OFFICIAL_CHANNEL_URL || "",
+  CHANNEL_JID: process.env.CHANNEL_JID || "",
 
-  DP_URL: required("OFFICIAL_DP_URL"),
+  DP_URL: process.env.OFFICIAL_DP_URL || "",
 
-  SESSION_ID: required("SESSION_ID"),
+  SESSION_ID: process.env.SESSION_ID || "",
 
-  PORT: Number(required("PORT", "3000"))
+  PORT: Number(process.env.PORT || 3000),
+  LOG_LEVEL: process.env.LOG_LEVEL || "info"
 };
-
-if (!["PUBLIC", "PRIVATE"].includes(config.DEFAULT_MODE)) {
-  config.DEFAULT_MODE = "PUBLIC";
-}
-
-if (!Number.isInteger(config.PORT) || config.PORT < 1 || config.PORT > 65535) {
-  config.PORT = 3000;
-}
 
 module.exports = config;
