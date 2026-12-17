@@ -12,6 +12,7 @@ const logger = pino({ level: "silent" });
 async function connectWhatsAppSession({
   sessionId,
   phoneNumber,
+  workerId,
   onPairingCode,
   onStatus
 }) {
@@ -31,6 +32,14 @@ async function connectWhatsAppSession({
   const makeWASocket =
     baileys.default || baileys.makeWASocket;
 
+  const DisconnectReason =
+    baileys.DisconnectReason ||
+    baileys.default?.DisconnectReason;
+
+  if (typeof makeWASocket !== "function") {
+    throw new Error("Baileys socket function is unavailable.");
+  }
+
   const auth = await createAuthStore(sessionId);
 
   const socket = makeWASocket({
@@ -38,11 +47,17 @@ async function connectWhatsAppSession({
     logger,
     printQRInTerminal: false,
     markOnlineOnConnect: false,
-    syncFullHistory: false
+    syncFullHistory: false,
+    browser: ["SHAHZAD MD", "Chrome", "1.0.0"]
   });
 
-  let pairingRequested = false;
   let closed = false;
+  let pairingRequested = false;
+  let resolveClosed;
+
+  const closedPromise = new Promise((resolve) => {
+    resolveClosed = resolve;
+  });
 
   socket.ev.on("creds.update", async () => {
     try {
@@ -76,10 +91,23 @@ async function connectWhatsAppSession({
         }
       }
 
+      if (update.connection === "connecting") {
+        await updateSessionStatus(
+          sessionId,
+          "connecting",
+          workerId
+        );
+
+        if (typeof onStatus === "function") {
+          await onStatus("connecting");
+        }
+      }
+
       if (update.connection === "open") {
         await updateSessionStatus(
           sessionId,
-          "connected"
+          "connected",
+          workerId
         );
 
         if (typeof onStatus === "function") {
@@ -90,21 +118,32 @@ async function connectWhatsAppSession({
       if (update.connection === "close") {
         closed = true;
 
+        const statusCode =
+          update.lastDisconnect?.error?.output?.statusCode;
+
+        const loggedOut =
+          DisconnectReason?.loggedOut !== undefined &&
+          statusCode === DisconnectReason.loggedOut;
+
+        const status = loggedOut
+          ? "logged_out"
+          : "disconnected";
+
         await updateSessionStatus(
           sessionId,
-          "disconnected"
+          status,
+          workerId
         );
 
         if (typeof onStatus === "function") {
-          await onStatus("disconnected");
+          await onStatus(status);
         }
-      }
 
-      if (update.connection === "connecting") {
-        await updateSessionStatus(
-          sessionId,
-          "connecting"
-        );
+        resolveClosed({
+          status,
+          statusCode,
+          loggedOut
+        });
       }
     } catch (error) {
       console.error(
@@ -113,7 +152,9 @@ async function connectWhatsAppSession({
       );
 
       if (typeof onStatus === "function") {
-        await onStatus("error");
+        try {
+          await onStatus("error");
+        } catch {}
       }
     }
   });
@@ -121,12 +162,25 @@ async function connectWhatsAppSession({
   return {
     socket,
 
+    waitUntilClosed: () => closedPromise,
+
     isClosed: () => closed,
 
     close: async () => {
       if (!closed) {
         closed = true;
-        socket.end(undefined);
+
+        resolveClosed({
+          status: "disconnected",
+          forced: true,
+          loggedOut: false
+        });
+
+        try {
+          socket.end(undefined);
+        } catch (error) {
+          console.error("Socket close error:", error.message);
+        }
       }
     }
   };
