@@ -4,108 +4,328 @@ const {
 } = require("@whiskeysockets/baileys");
 
 const fs = require("fs");
-const path = require("path");
 const os = require("os");
+const path = require("path");
 const ffmpeg = require("fluent-ffmpeg");
 
-function convertToWebp(input, output) {
+const MAX_VIDEO_SECONDS = 30;
+const SOUND_SECONDS = 10;
+const NORMAL_VIDEO_SECONDS = 8;
+
+function tempFile(extension) {
+  return path.join(
+    os.tmpdir(),
+    `shahzad-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2)}.${extension}`
+  );
+}
+
+function runFFmpeg(input, output, options) {
   return new Promise((resolve, reject) => {
-    ffmpeg(input)
-      .outputOptions([
-        "-vcodec libwebp",
-        "-vf scale=512:512:force_original_aspect_ratio=decrease,fps=15,pad=512:512:-1:-1:color=0x00000000",
-        "-loop 0",
-        "-an",
-        "-vsync 0"
-      ])
-      .toFormat("webp")
-      .save(output)
+    const command = ffmpeg(input);
+
+    command
+      .outputOptions(options)
       .on("end", resolve)
-      .on("error", reject);
+      .on("error", reject)
+      .save(output);
   });
 }
 
-async function stickerCommand({
+function getQuotedMessage(msg, chat) {
+  const context =
+    msg.message?.extendedTextMessage?.contextInfo;
+
+  if (!context?.quotedMessage) {
+    return msg;
+  }
+
+  return {
+    key: {
+      remoteJid: chat,
+      id: context.stanzaId,
+      participant: context.participant
+    },
+    message: context.quotedMessage
+  };
+}
+
+async function downloadSource(sock, sourceMessage) {
+  const buffer = await downloadMediaMessage(
+    sourceMessage,
+    "buffer",
+    {},
+    {
+      logger: console,
+      reuploadRequest: sock.updateMediaMessage
+    }
+  );
+
+  if (!buffer || !buffer.length) {
+    throw new Error("Downloaded media is empty");
+  }
+
+  return buffer;
+}
+
+function checkVideoAudio(input) {
+  return new Promise((resolve, reject) => {
+    ffmpeg.ffprobe(input, (error, metadata) => {
+      if (error) return reject(error);
+
+      const audio = (metadata.streams || []).some(
+        stream => stream.codec_type === "audio"
+      );
+
+      resolve({
+        hasAudio: audio,
+        duration: Number(metadata.format?.duration || 0)
+      });
+    });
+  });
+}
+
+// Normal image / animated video sticker
+async function createNormalSticker({
   sock,
   chat,
   msg,
-  command,
+  sourceMessage,
+  media,
   reply
 }) {
-  const action = (command || "sticker").toLowerCase();
-  const quoted = msg.message?.extendedTextMessage
-    ?.contextInfo?.quotedMessage;
-
-  const sourceMessage = quoted
-    ? {
-        key: {
-          remoteJid: chat,
-          id: msg.message.extendedTextMessage.contextInfo.stanzaId,
-          participant: msg.message.extendedTextMessage.contextInfo.participant
-        },
-        message: quoted
-      }
-    : msg;
-
-  const media = sourceMessage.message || {};
-
   const isImage = Boolean(media.imageMessage);
   const isVideo = Boolean(media.videoMessage);
-  const isAudio = Boolean(media.audioMessage);
-
-  if (action === "soundsticker" || action === "sound") {
-    if (!isAudio) {
-      return reply("🔊 آڈیو یا وائس نوٹ کو Reply کرکے .soundsticker لکھیں۔");
-    }
-
-    const audio = await downloadMediaMessage(
-      sourceMessage,
-      "buffer",
-      {},
-      { logger: console, reuploadRequest: sock.updateMediaMessage }
-    );
-
-    return sock.sendMessage(chat, {
-      audio,
-      mimetype: media.audioMessage.mimetype || "audio/ogg; codecs=opus",
-      ptt: true
-    }, { quoted: msg });
-  }
 
   if (!isImage && !isVideo) {
-    return reply("📸 تصویر یا مختصر ویڈیو کو Reply کرکے .sticker لکھیں۔");
+    return reply(
+      "📸 تصویر یا ویڈیو کو Reply کرکے .sticker لکھیں۔"
+    );
   }
 
-  if (isVideo && (media.videoMessage.seconds || 0) > 8) {
-    return reply("❌ اسٹیکر کے لیے ویڈیو 8 سیکنڈ یا اس سے کم رکھیں۔");
+  if (
+    isVideo &&
+    Number(media.videoMessage.seconds || 0) >
+      NORMAL_VIDEO_SECONDS
+  ) {
+    return reply(
+      "❌ عام Animated Sticker کے لیے ویڈیو 8 سیکنڈ یا کم رکھیں۔"
+    );
   }
 
-  const input = path.join(os.tmpdir(), `shahzad-${Date.now()}.input`);
-  const output = path.join(os.tmpdir(), `shahzad-${Date.now()}.webp`);
+  const input = tempFile(isImage ? "jpg" : "mp4");
+  const output = tempFile("webp");
 
   try {
-    const buffer = await downloadMediaMessage(
-      sourceMessage,
-      "buffer",
-      {},
-      { logger: console, reuploadRequest: sock.updateMediaMessage }
-    );
+    await reply("⏳ آپ کا Sticker تیار ہو رہا ہے...");
+
+    const buffer = await downloadSource(sock, sourceMessage);
 
     fs.writeFileSync(input, buffer);
 
-    await convertToWebp(input, output);
+    const options = isVideo
+      ? [
+          "-vcodec libwebp",
+          "-vf fps=15,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:-1:-1:color=0x00000000",
+          "-loop 0",
+          "-an",
+          "-vsync 0",
+          "-q:v 70"
+        ]
+      : [
+          "-vcodec libwebp",
+          "-vf scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:-1:-1:color=0x00000000",
+          "-frames:v 1",
+          "-an",
+          "-q:v 80"
+        ];
 
-    await sock.sendMessage(chat, {
-      sticker: fs.readFileSync(output)
-    }, { quoted: msg });
+    await runFFmpeg(input, output, options);
+
+    if (!fs.existsSync(output)) {
+      throw new Error("Sticker output was not created");
+    }
+
+    const stickerBuffer = fs.readFileSync(output);
+
+    await sock.sendMessage(
+      chat,
+      {
+        sticker: stickerBuffer
+      },
+      {
+        quoted: msg
+      }
+    );
 
   } catch (error) {
-    console.error("Sticker Error:", error);
-    await reply("❌ اسٹیکر نہیں بن سکا۔ FFmpeg انسٹالیشن چیک کریں۔");
+    console.error("Normal Sticker Error:", error);
+
+    await reply(
+      "❌ Sticker نہیں بن سکا۔ تصویر یا ویڈیو دوبارہ بھیجیں۔"
+    );
+
   } finally {
-    if (fs.existsSync(input)) fs.unlinkSync(input);
-    if (fs.existsSync(output)) fs.unlinkSync(output);
+    for (const file of [input, output]) {
+      try {
+        if (fs.existsSync(file)) fs.unlinkSync(file);
+      } catch (error) {
+        console.error("Temporary cleanup:", error.message);
+      }
+    }
   }
+}
+
+// Real WhatsApp Sound Sticker
+async function createSoundSticker({
+  sock,
+  chat,
+  msg,
+  sourceMessage,
+  media,
+  reply
+}) {
+  if (!media.videoMessage) {
+    return reply(
+      "🔊 آواز والی ویڈیو کو Reply کرکے .soundsticker لکھیں۔"
+    );
+  }
+
+  const inputDuration = Number(
+    media.videoMessage.seconds || 0
+  );
+
+  if (
+    inputDuration <= 0 ||
+    inputDuration > MAX_VIDEO_SECONDS
+  ) {
+    return reply(
+      "❌ ویڈیو 1 سے 30 سیکنڈ کے درمیان ہونی چاہیے۔"
+    );
+  }
+
+  const input = tempFile("mp4");
+  const trimmed = tempFile("mp4");
+
+  try {
+    await reply(
+      "🔊 Sound Sticker تیار ہو رہا ہے، تھوڑا انتظار کریں..."
+    );
+
+    const buffer = await downloadSource(sock, sourceMessage);
+
+    fs.writeFileSync(input, buffer);
+
+    const details = await checkVideoAudio(input);
+
+    if (!details.hasAudio) {
+      return reply(
+        "❌ اس ویڈیو میں آواز نہیں ہے۔ آواز والی ویڈیو بھیجیں۔"
+      );
+    }
+
+    if (details.duration > MAX_VIDEO_SECONDS + 2) {
+      return reply(
+        "❌ ویڈیو 30 سیکنڈ سے زیادہ ہے۔"
+      );
+    }
+
+    // Use first 10 seconds for the sound sticker.
+    await runFFmpeg(input, trimmed, [
+      "-t " + SOUND_SECONDS,
+      "-map 0:v:0",
+      "-map 0:a:0",
+      "-c:v libx264",
+      "-preset veryfast",
+      "-pix_fmt yuv420p",
+      "-c:a aac",
+      "-b:a 64k",
+      "-ac 1",
+      "-movflags +faststart"
+    ]);
+
+    if (!fs.existsSync(trimmed)) {
+      throw new Error("Trimmed video was not created");
+    }
+
+    // Native Sound Sticker package
+    const soundSticker = await import("wa-sound-sticker");
+
+    if (typeof soundSticker.sendSoundSticker !== "function") {
+      throw new Error(
+        "sendSoundSticker function is unavailable"
+      );
+    }
+
+    await soundSticker.sendSoundSticker(
+      sock,
+      chat,
+      {
+        filePath: trimmed,
+        useVideoAudio: true,
+        fit: "cover",
+        packName: "SHAHZAD MD",
+        publisher: "SHAHZAD MD",
+        emojis: ["🔊", "🎵"]
+      }
+    );
+
+  } catch (error) {
+    console.error("Sound Sticker Error:", error);
+
+    await reply(
+      "❌ Sound Sticker نہیں بن سکا۔ Baileys، Sound Sticker package اور FFmpeg کی تنصیب چیک کریں۔"
+    );
+
+  } finally {
+    for (const file of [input, trimmed]) {
+      try {
+        if (fs.existsSync(file)) fs.unlinkSync(file);
+      } catch (error) {
+        console.error("Sound cleanup:", error.message);
+      }
+    }
+  }
+}
+
+// Main command
+async function stickerCommand(context) {
+  const {
+    sock,
+    chat,
+    msg,
+    command,
+    reply
+  } = context;
+
+  const action = (command || "sticker").toLowerCase();
+
+  const sourceMessage = getQuotedMessage(msg, chat);
+  const media = sourceMessage.message || {};
+
+  if (
+    action === "soundsticker" ||
+    action === "sound"
+  ) {
+    return createSoundSticker({
+      sock,
+      chat,
+      msg,
+      sourceMessage,
+      media,
+      reply
+    });
+  }
+
+  return createNormalSticker({
+    sock,
+    chat,
+    msg,
+    sourceMessage,
+    media,
+    reply
+  });
 }
 
 module.exports = stickerCommand;
