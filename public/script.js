@@ -27,6 +27,11 @@ async function checkPairing(requestId) {
       throw new Error(data.message || "Pairing status معلوم نہیں ہو سکا۔");
     }
 
+    if (data.pairingCode) {
+      pairCode.textContent = data.pairingCode;
+      pairMessage.textContent = "یہ کوڈ اپنے WhatsApp میں درج کریں۔";
+    }
+
     pairStatus.textContent = data.message || data.status || "";
 
     if (data.status === "completed") {
@@ -38,7 +43,8 @@ async function checkPairing(requestId) {
 
     if (["expired", "failed"].includes(data.status)) {
       clearInterval(pollTimer);
-      pairMessage.textContent = data.message || "Pairing مکمل نہیں ہوئی۔ دوبارہ کوشش کریں۔";
+      pairMessage.textContent =
+        data.message || "Pairing مکمل نہیں ہوئی۔ دوبارہ کوشش کریں۔";
     }
   } catch (error) {
     pairStatus.textContent = error.message;
@@ -49,7 +55,7 @@ connectBtn.addEventListener("click", async () => {
   const phone = phoneInput.value.trim();
 
   if (!/^[1-9][0-9]{7,14}$/.test(phone)) {
-    showMessage("براہ کرم ملک کے کوڈ سمیت درست نمبر درج کریں۔");
+    showMessage("ملک کے کوڈ سمیت درست نمبر درج کریں۔");
     return;
   }
 
@@ -73,11 +79,11 @@ connectBtn.addEventListener("click", async () => {
     }
 
     showMessage(
-      data.message || "اپنا WhatsApp لنک کرنے کے لیے کوڈ کا انتظار کریں۔",
-      data.pairingCode || ""
+      data.message || "Pairing code آنے کا انتظار کریں۔"
     );
 
     if (data.requestId) {
+      await checkPairing(data.requestId);
       pollTimer = setInterval(
         () => checkPairing(data.requestId),
         3000
