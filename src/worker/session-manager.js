@@ -3,19 +3,25 @@ const { query } = require("../db/pool");
 
 const {
   acquireWorkerLease,
+  renewWorkerLease,
   releaseWorkerLease
 } = require("../db/repositories/worker-leases");
+
+const {
+  updateSessionStatus
+} = require("../db/repositories/sessions");
 
 async function claimSession(sessionId, workerId) {
   if (!sessionId || !workerId) {
     throw new Error("Session ID and Worker ID are required.");
   }
 
-  const sessionResult = await query(
+  const result = await query(
     `SELECT
        ws.id,
        ws.visitor_id,
        ws.status,
+       ws.phone_number,
        v.status AS visitor_status
      FROM whatsapp_sessions ws
      JOIN visitors v ON v.id = ws.visitor_id
@@ -24,7 +30,7 @@ async function claimSession(sessionId, workerId) {
     [sessionId]
   );
 
-  const session = sessionResult.rows[0];
+  const session = result.rows[0];
 
   if (!session || session.visitor_status !== "active") {
     return {
@@ -40,7 +46,10 @@ async function claimSession(sessionId, workerId) {
     };
   }
 
-  const lease = await acquireWorkerLease(sessionId, workerId);
+  const lease = await acquireWorkerLease(
+    sessionId,
+    workerId
+  );
 
   if (!lease) {
     return {
@@ -49,13 +58,29 @@ async function claimSession(sessionId, workerId) {
     };
   }
 
-  return {
-    claimed: true,
-    sessionId: session.id,
-    visitorId: session.visitor_id,
-    workerId: lease.worker_id,
-    lockedUntil: lease.locked_until
-  };
+  try {
+    await updateSessionStatus(
+      sessionId,
+      "connecting",
+      workerId
+    );
+
+    return {
+      claimed: true,
+      sessionId: session.id,
+      visitorId: session.visitor_id,
+      phoneNumber: session.phone_number,
+      workerId: lease.worker_id,
+      lockedUntil: lease.locked_until
+    };
+  } catch (error) {
+    await releaseWorkerLease(sessionId, workerId);
+    throw error;
+  }
+}
+
+async function renewSessionLease(sessionId, workerId) {
+  return renewWorkerLease(sessionId, workerId);
 }
 
 async function releaseSession(sessionId, workerId) {
@@ -64,5 +89,6 @@ async function releaseSession(sessionId, workerId) {
 
 module.exports = {
   claimSession,
+  renewSessionLease,
   releaseSession
 };
