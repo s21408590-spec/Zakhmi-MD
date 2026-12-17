@@ -10,21 +10,36 @@ const { encrypt, decrypt } = require("../security/encryption");
 async function createAuthStore(sessionId) {
   const baileys = await import("@whiskeysockets/baileys");
 
-  const { initAuthCreds, BufferJSON, proto } = baileys;
+  const {
+    initAuthCreds,
+    BufferJSON,
+    proto
+  } = baileys;
 
   async function readValue(key) {
     const encrypted = await getAuthValue(sessionId, key);
 
     if (!encrypted) return null;
 
-    return decrypt(encrypted);
+    const serialized = decrypt(encrypted);
+
+    return JSON.parse(
+      serialized,
+      BufferJSON.reviver
+    );
   }
 
   async function writeValue(key, value) {
-    const serialized = JSON.stringify(value, BufferJSON.replacer);
-    const encrypted = encrypt(JSON.parse(serialized));
+    const serialized = JSON.stringify(
+      value,
+      BufferJSON.replacer
+    );
 
-    await saveAuthValue(sessionId, key, encrypted);
+    await saveAuthValue(
+      sessionId,
+      key,
+      encrypt(serialized)
+    );
   }
 
   async function removeValue(key) {
@@ -44,16 +59,19 @@ async function createAuthStore(sessionId) {
 
       await Promise.all(
         ids.map(async (id) => {
-          const value = await readValue(`${type}-${id}`);
+          let value = await readValue(`${type}-${id}`);
 
-          if (value !== null) {
-            if (type === "app-state-sync-key") {
-              result[id] =
-                proto.Message.AppStateSyncKeyData.fromObject(value);
-            } else {
-              result[id] = value;
-            }
+          if (
+            type === "app-state-sync-key" &&
+            value
+          ) {
+            value =
+              proto.Message.AppStateSyncKeyData.fromObject(
+                value
+              );
           }
+
+          result[id] = value;
         })
       );
 
@@ -66,12 +84,12 @@ async function createAuthStore(sessionId) {
       for (const category in data) {
         for (const id in data[category]) {
           const value = data[category][id];
-          const storageKey = `${category}-${id}`;
+          const key = `${category}-${id}`;
 
           if (value === null || value === undefined) {
-            tasks.push(removeValue(storageKey));
+            tasks.push(removeValue(key));
           } else {
-            tasks.push(writeValue(storageKey, value));
+            tasks.push(writeValue(key, value));
           }
         }
       }
