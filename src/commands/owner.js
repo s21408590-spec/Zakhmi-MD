@@ -1,0 +1,55 @@
+
+const config = require("../config");
+const { getMode } = require("../store");
+const os = require("os");
+
+async function ownerCommand({ args = [], sender, isOwner, reply }) {
+  if (!isOwner) {
+    await reply("❌ یہ کمانڈ صرف Bot Owner کے لیے ہے۔");
+    return;
+  }
+
+  const command = (args[0] || "help").toLowerCase();
+
+  if (command === "status") {
+    const memory = process.memoryUsage();
+
+    await reply(
+      "╭━━〔 OWNER STATUS 〕━━╮\n" +
+      `🤖 Bot: ${config.BOT_NAME}\n` +
+      `👑 Owner: ${config.OWNER_NAME}\n` +
+      `🌐 Mode: ${getMode()}\n` +
+      `📦 Version: ${config.VERSION}\n` +
+      `💻 Platform: ${os.platform()}\n` +
+      `🧠 RAM: ${(memory.rss / 1024 / 1024).toFixed(2)} MB\n` +
+      "╰━━━━━━━━━━━━━━━━━━╯"
+    );
+    return;
+  }
+
+  if (command === "health") {
+    await reply(
+      "✅ *SHAHZAD-MD HEALTH CHECK*\n\n" +
+      "Status: Running\n" +
+      `Mode: ${getMode()}\n` +
+      `Node.js: ${process.version}\n` +
+      "Connection: Check bot logs"
+    );
+    return;
+  }
+
+  if (command === "help") {
+    await reply(
+      "╭━━〔 OWNER COMMANDS 〕━━╮\n" +
+      "┃ .owner status\n" +
+      "┃ .owner health\n" +
+      "┃ .owner help\n" +
+      "╰━━━━━━━━━━━━━━━━━━╯"
+    );
+    return;
+  }
+
+  await reply("❌ نامعلوم Owner Command۔ .owner help لکھیں۔");
+}
+
+module.exports = ownerCommand;
