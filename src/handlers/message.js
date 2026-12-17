@@ -1,72 +1,65 @@
 
 const config = require("../config");
 const { getMode } = require("../store");
-const {
-  getText,
-  isOwner
-} = require("../utils/helpers");
-
-const {
-  handleCommand
-} = require("../commands");
-
-function unwrapMessage(message) {
-  let content = message;
-
-  while (content) {
-    if (content.ephemeralMessage) {
-      content = content.ephemeralMessage.message;
-      continue;
-    }
-
-    if (content.viewOnceMessage) {
-      content = content.viewOnceMessage.message;
-      continue;
-    }
-
-    if (content.viewOnceMessageV2) {
-      content = content.viewOnceMessageV2.message;
-      continue;
-    }
-
-    break;
-  }
-
-  return content || {};
-}
+const { getText, isOwner } = require("../utils/helpers");
+const { handleCommand } = require("../commands");
 
 async function messageHandler(sock, update) {
   try {
     const msg = update.messages?.[0];
 
-    if (!msg || !msg.message) return;
-    if (msg.key?.fromMe) return;
+    if (!msg || !msg.message || msg.key?.fromMe) return;
 
     const chat = msg.key?.remoteJid;
 
     if (!chat || chat === "status@broadcast") return;
 
-    const senderJid =
-      msg.key?.participant || chat;
-
+    const senderJid = msg.key?.participant || chat;
     const sender = senderJid.split("@")[0];
-    const owner = isOwner(sender);
+    const ownerStatus = isOwner(sender);
 
-    // Private mode: only owner commands are allowed.
-    if (getMode() === "PRIVATE" && !owner) {
-      return;
+    if (getMode() === "PRIVATE" && !ownerStatus) return;
+
+    let content = msg.message;
+
+    while (
+      content?.ephemeralMessage ||
+      content?.viewOnceMessage ||
+      content?.viewOnceMessageV2
+    ) {
+      content =
+        content.ephemeralMessage?.message ||
+        content.viewOnceMessage?.message ||
+        content.viewOnceMessageV2?.message;
     }
 
-    const content = unwrapMessage(msg.message);
-    const text = getText(content);
+    const text = getText(content || {});
 
-    if (!text) return;
+    if (!text.startsWith(config.PREFIX)) return;
 
-    const prefix = config.PREFIX || ".";
+    const isGroup = chat.endsWith("@g.us");
 
-    if (!text.startsWith(prefix)) return;
+    let isAdmin = false;
+    let isBotAdmin = false;
 
-    const reply = async (message) => {
+    if (isGroup) {
+      const metadata = await sock.groupMetadata(chat);
+      const participants = metadata.participants || [];
+
+      const senderParticipant = participants.find(
+        p => p.id === senderJid
+      );
+
+      const botId = sock.user?.id?.split(":")[0];
+      const botParticipant = participants.find(
+        p => p.id.split("@")[0].split(":")[0] === botId
+      );
+
+      isAdmin = Boolean(senderParticipant?.admin);
+      isBotAdmin = Boolean(botParticipant?.admin);
+    }
+
+    const reply = async message => {
       return sock.sendMessage(
         chat,
         { text: String(message) },
@@ -75,10 +68,16 @@ async function messageHandler(sock, update) {
     };
 
     await handleCommand({
-      text,
+      sock,
+      chat,
+      msg,
       sender,
+      text,
       reply,
-      isOwner: owner
+      isOwner: ownerStatus,
+      isGroup,
+      isAdmin,
+      isBotAdmin
     });
 
   } catch (error) {
