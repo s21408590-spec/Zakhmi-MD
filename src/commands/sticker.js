@@ -1,3 +1,4 @@
+// GitHub destination: src/commands/sticker.js
 
 const {
   downloadMediaMessage
@@ -7,6 +8,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const ffmpeg = require("fluent-ffmpeg");
+const ffmpegPath = require("ffmpeg-static");
+if (ffmpegPath) ffmpeg.setFfmpegPath(ffmpegPath);
 
 const MAX_VIDEO_SECONDS = 30;
 const SOUND_SECONDS = 10;
