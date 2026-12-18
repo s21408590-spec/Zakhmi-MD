@@ -33,21 +33,44 @@ function runFFmpeg(input, output, options) {
   });
 }
 
+function unwrapMessageContent(message) {
+  let content = message || {};
+  // WhatsApp can wrap media in ephemeral and view-once containers.
+  for (let i = 0; i < 8; i += 1) {
+    const next =
+      content.ephemeralMessage?.message ||
+      content.viewOnceMessage?.message ||
+      content.viewOnceMessageV2?.message ||
+      content.viewOnceMessageV2Extension?.message ||
+      content.documentWithCaptionMessage?.message;
+    if (!next) break;
+    content = next;
+  }
+  return content;
+}
+
 function getQuotedMessage(msg, chat) {
+  const current = unwrapMessageContent(msg.message);
   const context =
-    msg.message?.extendedTextMessage?.contextInfo;
+    current.extendedTextMessage?.contextInfo ||
+    current.imageMessage?.contextInfo ||
+    current.videoMessage?.contextInfo;
 
   if (!context?.quotedMessage) {
-    return msg;
+    return {
+      ...msg,
+      message: current
+    };
   }
 
   return {
     key: {
       remoteJid: chat,
       id: context.stanzaId,
-      participant: context.participant
+      participant: context.participant,
+      fromMe: false
     },
-    message: context.quotedMessage
+    message: unwrapMessageContent(context.quotedMessage)
   };
 }
 
@@ -302,7 +325,8 @@ async function stickerCommand(context) {
   const action = (command || "sticker").toLowerCase();
 
   const sourceMessage = getQuotedMessage(msg, chat);
-  const media = sourceMessage.message || {};
+  const media = unwrapMessageContent(sourceMessage.message || {});
+  sourceMessage.message = media;
 
   if (
     action === "soundsticker" ||
