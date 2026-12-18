@@ -11,7 +11,7 @@ async function groupCommand({
   reply
 }) {
   if (!isGroup) {
-    return reply("❌ یہ کمانڈ صرف گروپ میں استعمال کریں۔");
+    return reply("❌ Use this command in a group only.");
   }
 
   const action = (command || "").toLowerCase();
@@ -21,13 +21,13 @@ async function groupCommand({
   if (["tagall", "hidetag", "kick", "promote",
        "demote", "mute", "unmute"].includes(action)) {
     if (!isAdmin) {
-      return reply("❌ یہ کمانڈ صرف گروپ ایڈمن استعمال کر سکتا ہے۔");
+      return reply("❌ Only a group admin can use this command.");
     }
   }
 
   if (["kick", "promote", "demote", "mute", "unmute"].includes(action)
       && !isBotAdmin) {
-    return reply("❌ پہلے بوٹ کو گروپ ایڈمن بنائیں۔");
+    return reply("❌ Make the bot a group admin first.");
   }
 
   if (action === "groupinfo") {
@@ -67,11 +67,11 @@ async function groupCommand({
       ?.contextInfo?.participant;
 
     if (!target) {
-      return reply("❌ مطلوبہ ممبر کے پیغام کو Reply کرکے کمانڈ چلائیں۔");
+      return reply("❌ Reply to the member's message and run the command.");
     }
 
     if (target === sock.user.id) {
-      return reply("❌ یہ عمل بوٹ کے اپنے اکاؤنٹ پر نہیں کیا جا سکتا۔");
+      return reply("❌ This action cannot be done on the bot's own account.");
     }
 
     const operation = {
@@ -81,7 +81,7 @@ async function groupCommand({
     }[action];
 
     await sock.groupParticipantsUpdate(chat, [target], operation);
-    return reply("✅ گروپ کی کارروائی مکمل ہوگئی۔");
+    return reply("✅ Group action completed.");
   }
 
   if (action === "mute" || action === "unmute") {
@@ -93,12 +93,12 @@ async function groupCommand({
 
     return reply(
       announcement
-        ? "🔒 صرف ایڈمنز میسج کر سکتے ہیں۔"
-        : "🔓 تمام ممبرز میسج کر سکتے ہیں۔"
+        ? "🔒 Only admins can send messages."
+        : "🔓 All members can send messages."
     );
   }
 
-  return reply("❌ نامعلوم گروپ کمانڈ۔");
+  return reply("❌ Unknown group command.");
 }
 
 module.exports = groupCommand;

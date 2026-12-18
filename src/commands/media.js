@@ -19,7 +19,7 @@ async function mediaCommand({
 
   if (!quoted) {
     return reply(
-      "📁 تصویر، ویڈیو یا آڈیو کو Reply کرکے کمانڈ استعمال کریں۔"
+      "📁 Reply to an image, video or audio and use the command."
     );
   }
 
@@ -39,7 +39,7 @@ async function mediaCommand({
     quoted.documentMessage;
 
   if (!media) {
-    return reply("❌ اس پیغام میں قابلِ استعمال میڈیا نہیں ملا۔");
+    return reply("❌ No usable media was found in this message.");
   }
 
   try {
@@ -94,7 +94,7 @@ async function mediaCommand({
 
   } catch (error) {
     console.error("Media Error:", error);
-    return reply("❌ میڈیا ڈاؤن لوڈ یا واپس بھیجنے میں مسئلہ آیا۔");
+    return reply("❌ There was a problem downloading or sending the media.");
   }
 }
 

@@ -20,7 +20,7 @@ async function menuCommand({ sock, chat, reply }) {
   const seconds = uptime % 60;
 
   const menuText = `
-╭━━━〔 بِسْمِ اللّٰهِ 〕━━━╮
+╭━━━〔 SHAHZAD MD 〕━━━╮
 ┃ 🤖 *${config.BOT_NAME}*
 ┃ 👑 Owner: ${config.OWNER_NAME}
 ┃ ⚡ Version: ${config.VERSION}
@@ -86,8 +86,7 @@ async function menuCommand({ sock, chat, reply }) {
 
 📢 Follow Shahzad Zakhmi Official Channel
 
-_نوٹ: میڈیا صرف اجازت یافتہ مواد کے لیے استعمال کریں۔_
-_إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ_
+_Note: Use media commands only for content you are allowed to use._
 `;
 
   if (config.DP_URL) {

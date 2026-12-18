@@ -5,7 +5,7 @@ const os = require("os");
 
 async function ownerCommand({ args = [], sender, isOwner, reply }) {
   if (!isOwner) {
-    await reply("❌ یہ کمانڈ صرف Bot Owner کے لیے ہے۔");
+    await reply("❌ This command is only for the bot owner.");
     return;
   }
 
@@ -49,7 +49,7 @@ async function ownerCommand({ args = [], sender, isOwner, reply }) {
     return;
   }
 
-  await reply("❌ نامعلوم Owner Command۔ .owner help لکھیں۔");
+  await reply("❌ Unknown owner command. Type .owner help.");
 }
 
 module.exports = ownerCommand;

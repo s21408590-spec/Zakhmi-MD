@@ -14,8 +14,16 @@ const {
   handleCommand
 } = require("../commands");
 
+const {
+  claimMessage,
+  isBotMessage,
+  trackOutgoing
+} = require("./dedupe");
+
 async function messageHandler(sock, update, sessionContext = {}) {
   try {
+    trackOutgoing(sock, sessionContext.sessionId);
+
     const messages = update?.messages || [];
 
     for (const msg of messages) {
@@ -48,6 +56,32 @@ async function messageHandler(sock, update, sessionContext = {}) {
           continue;
         }
 
+        const messageId = msg.key?.id;
+
+        // Never treat a message the bot sent itself as a command. This is
+        // what prevents a reply loop when the bot's own reply starts with
+        // the prefix and comes back as an outgoing event.
+        if (
+          fromMe &&
+          await isBotMessage(sessionContext.sessionId, messageId)
+        ) {
+          continue;
+        }
+
+        // One execution per message per session. Atomic in Redis, so it
+        // also holds if two sockets or two workers see the same message.
+        const firstDelivery = await claimMessage(
+          sessionContext.sessionId,
+          messageId
+        );
+
+        if (!firstDelivery) {
+          console.log(
+            `Duplicate message ignored: ${messageId}`
+          );
+          continue;
+        }
+
         // For outgoing commands, the sender is the linked WhatsApp account.
         const senderJid = fromMe
           ? sock.user?.id || msg.key?.participant || ""
@@ -63,8 +97,10 @@ async function messageHandler(sock, update, sessionContext = {}) {
           sessionContext.phoneNumber || ""
         );
 
+        // A message sent from the linked account itself is the owner by
+        // definition; the number comparison covers other senders.
         const ownerStatus = Boolean(
-          linkedNumber && sender === linkedNumber
+          fromMe || (linkedNumber && sender === linkedNumber)
         );
 
         let settings = null;

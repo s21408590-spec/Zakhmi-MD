@@ -5,8 +5,8 @@ async function movieCommand({ args = [], reply }) {
 
   if (!query) {
     return reply(
-      "🎬 فلم کا نام لکھیں۔\n" +
-      "مثال: .movie Avatar"
+      "🎬 Write the movie name.\n" +
+      "Example: .movie Avatar"
     );
   }
 
@@ -20,10 +20,10 @@ async function movieCommand({ args = [], reply }) {
   if (!apiKey) {
     return reply(
       `🎬 *MOVIE SEARCH*\n\n` +
-      `🔎 نام: ${query}\n\n` +
-      `▶️ قانونی طور پر کہاں دستیاب ہے:\n${watchUrl}\n\n` +
-      `🎞️ آفیشل ٹریلر:\n${trailerUrl}\n\n` +
-      `فلم کی تفصیلات کے لیے OMDB_API_KEY درکار ہے۔`
+      `🔎 Name: ${query}\n\n` +
+      `▶️ Where to watch legally:\n${watchUrl}\n\n` +
+      `🎞️ Official trailer:\n${trailerUrl}\n\n` +
+      `OMDB_API_KEY is required for movie details.`
     );
   }
 
@@ -37,8 +37,8 @@ async function movieCommand({ args = [], reply }) {
 
     if (movie.Response === "False") {
       return reply(
-        `❌ "${query}" نہیں ملی۔\n\n` +
-        `دوبارہ تلاش کریں:\n${watchUrl}`
+        `❌ "${query}" was not found.\n\n` +
+        `Search again:\n${watchUrl}`
       );
     }
 
@@ -48,13 +48,13 @@ async function movieCommand({ args = [], reply }) {
       `🎭 Genre: ${movie.Genre || "N/A"}\n` +
       `🎥 Director: ${movie.Director || "N/A"}\n` +
       `👥 Cast: ${movie.Actors || "N/A"}\n\n` +
-      `📖 ${movie.Plot || "تفصیل دستیاب نہیں۔"}\n\n` +
-      `▶️ قانونی واچ آپشنز:\n${watchUrl}\n\n` +
-      `🎞️ آفیشل ٹریلر:\n${trailerUrl}`
+      `📖 ${movie.Plot || "No description available."}\n\n` +
+      `▶️ Legal watch options:\n${watchUrl}\n\n` +
+      `🎞️ Official trailer:\n${trailerUrl}`
     );
   } catch (error) {
     console.error("Movie search error:", error.response?.data || error.message);
-    return reply("❌ فلم کی معلومات حاصل نہیں ہو سکیں۔ کچھ دیر بعد کوشش کریں۔");
+    return reply("❌ Movie information could not be retrieved. Try again later.");
   }
 }
 

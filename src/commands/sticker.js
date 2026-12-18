@@ -100,7 +100,7 @@ async function createNormalSticker({
 
   if (!isImage && !isVideo) {
     return reply(
-      "📸 تصویر یا ویڈیو کو Reply کرکے .sticker لکھیں۔"
+      "📸 Reply to an image or video and type .sticker"
     );
   }
 
@@ -110,7 +110,7 @@ async function createNormalSticker({
       NORMAL_VIDEO_SECONDS
   ) {
     return reply(
-      "❌ عام Animated Sticker کے لیے ویڈیو 8 سیکنڈ یا کم رکھیں۔"
+      "❌ For a normal animated sticker, keep the video at 8 seconds or less."
     );
   }
 
@@ -118,7 +118,7 @@ async function createNormalSticker({
   const output = tempFile("webp");
 
   try {
-    await reply("⏳ آپ کا Sticker تیار ہو رہا ہے...");
+    await reply("⏳ Your sticker is being prepared...");
 
     const buffer = await downloadSource(sock, sourceMessage);
 
@@ -163,7 +163,7 @@ async function createNormalSticker({
     console.error("Normal Sticker Error:", error);
 
     await reply(
-      "❌ Sticker نہیں بن سکا۔ تصویر یا ویڈیو دوبارہ بھیجیں۔"
+      "❌ The sticker could not be created. Send the image or video again."
     );
 
   } finally {
@@ -188,7 +188,7 @@ async function createSoundSticker({
 }) {
   if (!media.videoMessage) {
     return reply(
-      "🔊 آواز والی ویڈیو کو Reply کرکے .soundsticker لکھیں۔"
+      "🔊 Reply to a video with sound and type .soundsticker"
     );
   }
 
@@ -201,7 +201,7 @@ async function createSoundSticker({
     inputDuration > MAX_VIDEO_SECONDS
   ) {
     return reply(
-      "❌ ویڈیو 1 سے 30 سیکنڈ کے درمیان ہونی چاہیے۔"
+      "❌ The video must be between 1 and 30 seconds."
     );
   }
 
@@ -210,7 +210,7 @@ async function createSoundSticker({
 
   try {
     await reply(
-      "🔊 Sound Sticker تیار ہو رہا ہے، تھوڑا انتظار کریں..."
+      "🔊 Preparing the sound sticker, please wait..."
     );
 
     const buffer = await downloadSource(sock, sourceMessage);
@@ -221,13 +221,13 @@ async function createSoundSticker({
 
     if (!details.hasAudio) {
       return reply(
-        "❌ اس ویڈیو میں آواز نہیں ہے۔ آواز والی ویڈیو بھیجیں۔"
+        "❌ This video has no sound. Send a video with sound."
       );
     }
 
     if (details.duration > MAX_VIDEO_SECONDS + 2) {
       return reply(
-        "❌ ویڈیو 30 سیکنڈ سے زیادہ ہے۔"
+        "❌ The video is longer than 30 seconds."
       );
     }
 
@@ -275,7 +275,7 @@ async function createSoundSticker({
     console.error("Sound Sticker Error:", error);
 
     await reply(
-      "❌ Sound Sticker نہیں بن سکا۔ Baileys، Sound Sticker package اور FFmpeg کی تنصیب چیک کریں۔"
+      "❌ The sound sticker could not be created. Check the Baileys, sound sticker package and FFmpeg installation."
     );
 
   } finally {
