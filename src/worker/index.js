@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const { Worker } = require("bullmq");
@@ -20,6 +19,7 @@ const {
 } = require("../db/repositories/sessions");
 
 const { closeDatabase } = require("../db/pool");
+const messageHandler = require("../handlers/message");
 
 const workerId =
   process.env.WORKER_ID || `worker-${process.pid}`;
@@ -108,11 +108,11 @@ async function runSession(sessionId) {
 
       currentConnection = await connectWhatsAppSession({
         sessionId,
+        visitorId: claim.visitorId,
         phoneNumber: session.phone_number,
         workerId,
 
         onPairingCode: async (code) => {
-          // Private internal Redis event. Never print pairing codes in logs.
           await redis.publish(
             "shahzad:pairing-code",
             JSON.stringify({
@@ -124,6 +124,27 @@ async function runSession(sessionId) {
           );
         },
 
+        onMessage: async (update) => {
+          if (shuttingDown || leaseLost) return;
+
+          try {
+            await messageHandler(
+              currentConnection.socket,
+              update,
+              {
+                sessionId,
+                visitorId: claim.visitorId,
+                phoneNumber: session.phone_number
+              }
+            );
+          } catch (error) {
+            console.error(
+              "Message processing failed:",
+              error.message
+            );
+          }
+        },
+
         onStatus: async (status) => {
           if (status === "connected") {
             reconnectAttempt = 0;
@@ -131,7 +152,8 @@ async function runSession(sessionId) {
         }
       });
 
-      const result = await currentConnection.waitUntilClosed();
+      const result =
+        await currentConnection.waitUntilClosed();
 
       currentConnection = null;
 
@@ -165,6 +187,7 @@ async function runSession(sessionId) {
       sessionId,
       stopped: true
     };
+
   } catch (error) {
     console.error(
       `Session worker error (${sessionId}):`,
@@ -185,6 +208,7 @@ async function runSession(sessionId) {
     }
 
     throw error;
+
   } finally {
     clearInterval(heartbeat);
 
@@ -208,6 +232,7 @@ if (!process.env.DATABASE_URL) {
 
 const sessionWorker = new Worker(
   "whatsapp-sessions",
+
   async (job) => {
     if (job.name !== "claim-session") {
       throw new Error(`Unknown job type: ${job.name}`);
@@ -221,6 +246,7 @@ const sessionWorker = new Worker(
 
     return runSession(sessionId);
   },
+
   {
     connection: redis,
     concurrency,
@@ -270,8 +296,13 @@ async function shutdown(signal) {
 
     console.log("Worker shutdown complete.");
     process.exit(0);
+
   } catch (error) {
-    console.error("Worker shutdown error:", error.message);
+    console.error(
+      "Worker shutdown error:",
+      error.message
+    );
+
     process.exit(1);
   }
 }
