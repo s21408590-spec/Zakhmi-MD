@@ -10,6 +10,7 @@ const {
 
 const {
   createSession,
+  prepareSessionForPairing,
   getSessionByVisitorId
 } = require("../../db/repositories/sessions");
 
@@ -51,6 +52,19 @@ const pairingLimiter = rateLimit({
   message: {
     success: false,
     message: "بہت زیادہ کوششیں ہو گئی ہیں۔ کچھ دیر بعد دوبارہ کوشش کریں۔"
+  }
+});
+
+// Status polling happens every few seconds, so it needs its own, much higher
+// limit. Sharing the start limiter blocked the page after about 30 seconds.
+const statusLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "بہت زیادہ درخواستیں۔ چند سیکنڈ بعد دوبارہ کوشش کریں۔"
   }
 });
 
@@ -105,6 +119,8 @@ router.post(
         phoneNumber
       );
 
+      await prepareSessionForPairing(session.id);
+
       const pairing = await createPairingRequest(
         visitor.id,
         phoneNumber
@@ -143,7 +159,7 @@ router.post(
 
 router.get(
   "/api/pairing/status/:requestId",
-  pairingLimiter,
+  statusLimiter,
   async (req, res, next) => {
     try {
       const visitorId = getCookie(req, VISITOR_COOKIE);
@@ -223,13 +239,17 @@ router.get(
         });
       }
 
+      const pairingCode = getPairingCode(visitorId);
+
       return res.json({
         success: true,
         status: pairing.status,
-        pairingCode: getPairingCode(visitorId),
-        message: pairing.status === "pending"
-          ? "اپنے WhatsApp میں یہ Pairing code درج کریں۔"
-          : pairing.status
+        pairingCode,
+        message: pairing.status !== "pending"
+          ? pairing.status
+          : pairingCode
+            ? "اپنے WhatsApp میں یہ Pairing code درج کریں۔"
+            : "Pairing code بن رہا ہے، انتظار کریں..."
       });
     } catch (error) {
       next(error);
