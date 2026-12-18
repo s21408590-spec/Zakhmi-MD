@@ -1,92 +1,91 @@
-
 const config = require("../config");
 const os = require("os");
 const fs = require("fs");
 const path = require("path");
 
-const startTime = Date.now();
-const localDpPath = path.join(
-  process.cwd(),
-  "design_02_panel_2.png"
-);
+const localDpPath = path.join(process.cwd(), "design_02_panel_2.png");
 
-async function menuCommand({ sock, chat, reply }) {
-  const uptime = Math.floor(
-    (Date.now() - startTime) / 1000
-  );
+function formatUptime(seconds) {
+  const total = Math.max(0, Math.floor(seconds));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  return `${days}d ${hours}h ${minutes}m ${secs}s`;
+}
 
-  const hours = Math.floor(uptime / 3600);
-  const minutes = Math.floor((uptime % 3600) / 60);
-  const seconds = uptime % 60;
+async function menuCommand({ sock, chat, reply, settings, commandCount }) {
+  const uptime = formatUptime(process.uptime());
+  const mode = String(settings?.bot_mode || config.DEFAULT_MODE || "PUBLIC").toUpperCase();
+  const prefix = settings?.prefix || config.PREFIX;
+  const botName = settings?.bot_name || config.BOT_NAME;
+  const count = Number.isFinite(commandCount) ? commandCount : 0;
+  const now = new Intl.DateTimeFormat("en-PK", {
+    timeZone: config.TIMEZONE,
+    dateStyle: "medium",
+    timeStyle: "medium"
+  }).format(new Date());
 
   const menuText = `
-╭━━━〔 SHAHZAD MD 〕━━━╮
-┃ 🤖 *${config.BOT_NAME}*
-┃ 👑 Owner: ${config.OWNER_NAME}
-┃ ⚡ Version: ${config.VERSION}
-┃ ⏱️ Uptime: ${hours}h ${minutes}m ${seconds}s
-┃ 💻 Platform: ${os.platform()}
-╰━━━━━━━━━━━━━━━━━━━━╯
+╭━━━〔 ⚡ SHAHZAD ZAKHMI 007 〕━━━╮
+┃ 🤖 BOT      : ${botName}
+┃ 👑 OWNER    : ${config.OWNER_NAME}
+┃ ⏱️ UPTIME   : ${uptime}
+┃ 📚 COMMANDS : ${count} registered
+┃ 🌐 MODE     : ${mode}
+┃ ⚙️ PREFIX   : ${prefix}
+┃ 🕒 TIME     : ${now}
+┃ 💻 PLATFORM : ${os.platform()}
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 
-╭━━〔 GENERAL 〕━━╮
-┃ .ping
-┃ .menu
-┃ .help
-┃ .alive
-╰━━━━━━━━━━━━━━━━╯
-
-╭━━〔 OWNER 〕━━╮
-┃ .mode public
-┃ .mode private
-┃ .status
-╰━━━━━━━━━━━━━━━━╯
-
-╭━━〔 GROUP 〕━━╮
-┃ .tagall
-┃ .hidetag
-┃ .groupinfo
-┃ .admins
-┃ .kick
-┃ .promote
-┃ .demote
-┃ .mute
-┃ .unmute
-╰━━━━━━━━━━━━━━━━╯
-
-╭━━〔 STICKERS & MEDIA 〕━━╮
-┃ .sticker
-┃ .soundsticker
-┃ .media
-┃ .mediainfo
-╰━━━━━━━━━━━━━━━━━━━━━━╯
-
-╭━━〔 MUSIC & VIDEO 〕━━╮
-┃ .play song name
-┃ .song song name
-┃ .play video song name
-┃ .playvideo song name
-╰━━━━━━━━━━━━━━━━━━━━╯
-
-╭━━〔 MOVIES 〕━━╮
-┃ .movie movie name
-╰━━━━━━━━━━━━━━━━╯
-
-╭━━〔 AI & TOOLS 〕━━╮
-┃ .ai your question
-┃ .bug problem details
+╭━━〔 🌟 GENERAL 〕━━╮
+┃ ${prefix}menu  ${prefix}help
+┃ ${prefix}ping  ${prefix}alive
+┃ ${prefix}bug <details>
 ╰━━━━━━━━━━━━━━━━━━╯
 
-╭━━〔 OFFICIAL CHANNEL 〕━━╮
-┃ Name: Shahzad Zakhmi
-┃ Channel Link:
-┃ ${config.CHANNEL_URL}
-┃ Channel JID:
-┃ ${config.CHANNEL_JID}
+╭━━〔 ⚙️ BOT SETTINGS 〕━━╮
+┃ ${prefix}mode public
+┃ ${prefix}mode private
+┃ ${prefix}status  ${prefix}health
 ╰━━━━━━━━━━━━━━━━━━━━━━╯
 
-📢 Follow Shahzad Zakhmi Official Channel
+╭━━〔 👥 GROUP MANAGEMENT 〕━━╮
+┃ ${prefix}groupinfo  ${prefix}admins
+┃ ${prefix}tagall  ${prefix}hidetag
+┃ ${prefix}kick  ${prefix}promote
+┃ ${prefix}demote  ${prefix}mute
+┃ ${prefix}unmute
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 
-_Note: Use media commands only for content you are allowed to use._
+╭━━〔 🛡️ PROTECTION 〕━━╮
+┃ ${prefix}antilink on/off
+┃ ${prefix}welcome on/off
+┃ ${prefix}react on/off
+╰━━━━━━━━━━━━━━━━━━━━╯
+
+╭━━〔 🎨 MEDIA & STICKERS 〕━━╮
+┃ ${prefix}sticker
+┃ ${prefix}soundsticker
+┃ ${prefix}media  ${prefix}mediainfo
+╰━━━━━━━━━━━━━━━━━━━━━━━━╯
+
+╭━━〔 🎵 MUSIC & MOVIES 〕━━╮
+┃ ${prefix}play <song name>
+┃ ${prefix}play video <name>
+┃ ${prefix}movie <movie name>
+╰━━━━━━━━━━━━━━━━━━━━━━╯
+
+╭━━〔 🤖 AI & EXTRA 〕━━╮
+┃ ${prefix}ai <question>
+┃ ${prefix}owner
+╰━━━━━━━━━━━━━━━━━━╯
+
+╭━━〔 📢 SHAHZAD ZAKHMI 〕━━╮
+┃ ${config.CHANNEL_URL}
+╰━━━━━━━━━━━━━━━━━━━━━━━━╯
+
+_ℹ️ Uptime is this process's real running time. Command count is the number of unique command names currently registered in this build._
 `;
 
   if (config.DP_URL) {
@@ -96,7 +95,6 @@ _Note: Use media commands only for content you are allowed to use._
     });
     return;
   }
-
   if (fs.existsSync(localDpPath)) {
     await sock.sendMessage(chat, {
       image: fs.readFileSync(localDpPath),
@@ -104,7 +102,6 @@ _Note: Use media commands only for content you are allowed to use._
     });
     return;
   }
-
   await reply(menuText);
 }
 
