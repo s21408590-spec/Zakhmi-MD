@@ -1,3 +1,4 @@
+
 const config = require("../config");
 
 const {
@@ -13,72 +14,19 @@ const {
   handleCommand
 } = require("../commands");
 
-async function messageHandler(
-  sock,
-  update,
-  sessionContext = {}
-) {
+async function messageHandler(sock, update, sessionContext = {}) {
   try {
     const messages = update?.messages || [];
 
     for (const msg of messages) {
       try {
-        if (!msg || !msg.message || msg.key?.fromMe) {
-          continue;
-        }
+        if (!msg || !msg.message) continue;
 
         const chat = msg.key?.remoteJid;
 
-        if (!chat || chat === "status@broadcast") {
-          continue;
-        }
+        if (!chat || chat === "status@broadcast") continue;
 
-        const senderJid =
-          msg.key?.participant || chat;
-
-        const sender = normalizeNumber(
-          senderJid.split("@")[0].split(":")[0]
-        );
-
-        const linkedNumber = normalizeNumber(
-          sessionContext.phoneNumber || ""
-        );
-
-        // Each linked WhatsApp account owns its own bot.
-        const ownerStatus = Boolean(
-          linkedNumber &&
-          sender === linkedNumber
-        );
-
-        // Read settings belonging to this visitor only.
-        let settings = null;
-
-        if (sessionContext.visitorId) {
-          settings = await getSettings(
-            sessionContext.visitorId
-          );
-        }
-
-        const prefix =
-          settings?.prefix ||
-          config.PREFIX ||
-          ".";
-
-        const botMode = String(
-          settings?.bot_mode ||
-          "public"
-        ).toLowerCase();
-
-        // Private mode: only the linked account owner.
-        if (
-          botMode === "private" &&
-          !ownerStatus
-        ) {
-          continue;
-        }
-
-        // Unwrap ephemeral messages only.
-        // View Once messages are deliberately NOT opened.
+        // Unwrap ephemeral messages.
         let content = msg.message;
 
         while (content?.ephemeralMessage) {
@@ -87,7 +35,51 @@ async function messageHandler(
 
         const text = getText(content || {});
 
+        const prefix =
+          sessionContext.prefix ||
+          config.PREFIX ||
+          ".";
+
+        // Ignore ordinary messages sent by the bot itself,
+        // but allow manually typed commands from its linked phone.
+        const fromMe = Boolean(msg.key?.fromMe);
+
         if (!text || !text.startsWith(prefix)) {
+          continue;
+        }
+
+        // For outgoing commands, the sender is the linked WhatsApp account.
+        const senderJid = fromMe
+          ? sock.user?.id || msg.key?.participant || ""
+          : msg.key?.participant || chat;
+
+        const sender = normalizeNumber(
+          String(senderJid)
+            .split("@")[0]
+            .split(":")[0]
+        );
+
+        const linkedNumber = normalizeNumber(
+          sessionContext.phoneNumber || ""
+        );
+
+        const ownerStatus = Boolean(
+          linkedNumber && sender === linkedNumber
+        );
+
+        let settings = null;
+
+        if (sessionContext.visitorId) {
+          settings = await getSettings(
+            sessionContext.visitorId
+          );
+        }
+
+        const botMode = String(
+          settings?.bot_mode || "public"
+        ).toLowerCase();
+
+        if (botMode === "private" && !ownerStatus) {
           continue;
         }
 
@@ -99,37 +91,23 @@ async function messageHandler(
         if (isGroup) {
           try {
             const metadata = await sock.groupMetadata(chat);
+            const participants = metadata.participants || [];
 
-            const participants =
-              metadata.participants || [];
+            const normalizeJid = value =>
+              String(value || "")
+                .split(":")[0]
+                .split("@")[0];
 
-            const senderParticipant =
-              participants.find(p => {
-                const participantId = String(p.id || "")
-                  .split(":")[0];
+            const senderNumber = normalizeJid(senderJid);
+            const botNumber = normalizeJid(sock.user?.id);
 
-                const senderId = String(senderJid || "")
-                  .split(":")[0];
-
-                return participantId === senderId;
-              });
-
-            const botNumber = normalizeNumber(
-              sock.user?.id
-                ?.split(":")[0]
-                ?.split("@")[0] || ""
+            const senderParticipant = participants.find(p =>
+              normalizeJid(p.id) === senderNumber
             );
 
-            const botParticipant =
-              participants.find(p => {
-                const participantNumber = normalizeNumber(
-                  String(p.id || "")
-                    .split(":")[0]
-                    .split("@")[0]
-                );
-
-                return participantNumber === botNumber;
-              });
+            const botParticipant = participants.find(p =>
+              normalizeJid(p.id) === botNumber
+            );
 
             isAdmin = Boolean(senderParticipant?.admin);
             isBotAdmin = Boolean(botParticipant?.admin);
@@ -145,12 +123,8 @@ async function messageHandler(
         const reply = async message => {
           return sock.sendMessage(
             chat,
-            {
-              text: String(message)
-            },
-            {
-              quoted: msg
-            }
+            { text: String(message) },
+            { quoted: msg }
           );
         };
 
@@ -183,7 +157,7 @@ async function messageHandler(
       } catch (messageError) {
         console.error(
           "Single message processing error:",
-          messageError.message
+          messageError.stack || messageError.message
         );
       }
     }
@@ -191,7 +165,7 @@ async function messageHandler(
   } catch (error) {
     console.error(
       "Message Handler Error:",
-      error.message
+      error.stack || error.message
     );
   }
 }
