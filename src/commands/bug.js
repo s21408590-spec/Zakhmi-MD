@@ -11,7 +11,7 @@ async function bugCommand({ args = [], sender, reply }) {
   if (!report) {
     return reply(
       "🐞 *BUG REPORT*\n\n" +
-      "مسئلے کی تفصیل لکھیں:\n" +
+      "Describe the problem:\n" +
       ".bug menu command is not working"
     );
   }
@@ -37,15 +37,15 @@ async function bugCommand({ args = [], sender, reply }) {
 
     await reply(
       "✅ *BUG REPORT RECEIVED*\n\n" +
-      "آپ کی رپورٹ محفوظ ہوگئی ہے۔\n" +
+      "Your report has been saved.\n" +
       `🆔 Report ID: ${record.id}\n` +
       "📌 Status: NEW\n\n" +
-      "شکریہ!"
+      "Thank you!"
     );
 
   } catch (error) {
     console.error("Bug Report Error:", error);
-    await reply("❌ رپورٹ محفوظ نہیں ہو سکی۔");
+    await reply("❌ The report could not be saved.");
   }
 }
 

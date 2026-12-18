@@ -133,16 +133,16 @@ async function musicCommand({
 
   if (!query) {
     return reply(
-      "استعمال:\n" +
-      "🎵 .play song name  (آڈیو)\n" +
-      "🎵 .song song name  (آڈیو)\n" +
-      "🎬 .play video song name  (ویڈیو)\n" +
-      "🎬 .playvideo song name  (ویڈیو)"
+      "Usage:\n" +
+      "🎵 .play song name  (audio)\n" +
+      "🎵 .song song name  (audio)\n" +
+      "🎬 .play video song name  (video)\n" +
+      "🎬 .playvideo song name  (video)"
     );
   }
 
   if (!sock || !chat) {
-    return reply("❌ WhatsApp session دستیاب نہیں ہے۔");
+    return reply("❌ The WhatsApp session is not available.");
   }
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "shahzad-media-"));
@@ -150,14 +150,14 @@ async function musicCommand({
   try {
     await reply(
       type === "video"
-        ? "🎬 ویڈیو تلاش اور تیار ہو رہی ہے، انتظار کریں..."
-        : "🎵 آڈیو تلاش اور تیار ہو رہی ہے، انتظار کریں..."
+        ? "🎬 Searching for and preparing the video, please wait..."
+        : "🎵 Searching for and preparing the audio, please wait..."
     );
 
     const result = await searchVideo(query);
 
     if (result.duration > MAX_DURATION_SECONDS) {
-      return reply("❌ یہ نتیجہ 15 منٹ سے زیادہ ہے۔ مختصر گانا تلاش کریں۔");
+      return reply("❌ This result is longer than 15 minutes. Search for a shorter song.");
     }
 
     const filePath = await downloadMedia(result.url, type, tempDir);
@@ -191,14 +191,14 @@ async function musicCommand({
     console.error("SHAHZAD MD media error:", error?.stderr || error?.message || error);
 
     const detail = /ffmpeg/i.test(error.message)
-      ? "سرور پر FFmpeg انسٹال نہیں یا دستیاب نہیں۔"
+      ? "FFmpeg is not installed or not available on the server."
       : /python/i.test(error.message)
-        ? "سرور پر Python 3.11 یا اس سے نیا ورژن درکار ہے۔"
+        ? "The server needs Python 3.11 or newer."
         : /larger than|filesize/i.test(error.message)
           ? error.message
-          : "یہ میڈیا دستیاب نہیں، یا ڈاؤن لوڈ مکمل نہیں ہو سکا۔";
+          : "This media is not available, or the download could not finish.";
 
-    await reply(`❌ ${detail}\nدوسرا نام آزما لیں۔`);
+    await reply(`❌ ${detail}\nTry a different name.`);
   } finally {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });

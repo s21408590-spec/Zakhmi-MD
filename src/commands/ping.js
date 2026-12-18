@@ -7,7 +7,7 @@ async function pingCommand({ reply }) {
 
   await reply(
     "🏓 *PONG!*\n\n" +
-    "✅ Shahzad MD Bot Online ہے۔\n" +
+    "✅ Shahzad MD Bot is online.\n" +
     `⚡ Status: Active\n` +
     `🌐 Mode: ${getMode()}\n` +
     `🤖 Bot: ${config.BOT_NAME}\n` +

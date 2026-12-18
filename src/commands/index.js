@@ -69,7 +69,7 @@ async function handleMode(context, args) {
 
   if (!isOwner) {
     return reply(
-      "⛔ یہ کمانڈ صرف آپ کے اپنے WhatsApp Bot اکاؤنٹ سے چل سکتی ہے۔"
+      "⛔ This command can only be used from your own linked WhatsApp account."
     );
   }
 
@@ -85,13 +85,13 @@ async function handleMode(context, args) {
       "⚙️ MODE SETTINGS\n\n" +
       ".mode public\n" +
       ".mode private\n\n" +
-      `موجودہ موڈ: ${settings?.bot_mode || "public"}`
+      `Current mode: ${settings?.bot_mode || "public"}`
     );
   }
 
   if (!visitorId) {
     return reply(
-      "❌ صارف کی Session معلومات دستیاب نہیں ہیں۔"
+      "❌ Your session information is not available."
     );
   }
 
@@ -102,15 +102,15 @@ async function handleMode(context, args) {
 
     return reply(
       requestedMode === "public"
-        ? "🌍 Public Mode آن ہوگیا۔ اب دوسرے لوگ بھی آپ کا Bot استعمال کر سکتے ہیں۔"
-        : "🔒 Private Mode آن ہوگیا۔ اب صرف آپ کا اپنا WhatsApp اکاؤنٹ کمانڈ استعمال کر سکے گا۔"
+        ? "🌍 Public mode is on. Other people can now use your bot."
+        : "🔒 Private mode is on. Only your own WhatsApp account can use commands."
     );
 
   } catch (error) {
     console.error("Mode update error:", error.message);
 
     return reply(
-      "❌ Mode محفوظ نہیں ہوسکا۔ دوبارہ کوشش کریں۔"
+      "❌ The mode could not be saved. Please try again."
     );
   }
 }
@@ -314,7 +314,7 @@ async function handleCommand(context) {
     );
 
     await reply(
-      "❌ کمانڈ چلانے میں خرابی آگئی۔"
+      "❌ Something went wrong while running the command."
     );
 
     return false;

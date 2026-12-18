@@ -8,6 +8,20 @@ const {
 
 const logger = pino({ level: "silent" });
 
+// One live socket per session in this process. A second socket on the same
+// credentials makes WhatsApp deliver every message to both, so every command
+// would run twice.
+const liveSockets = new Map();
+
+function endSocket(socket) {
+  try {
+    socket.ev.removeAllListeners();
+    socket.end(undefined);
+  } catch (error) {
+    console.error("Socket close error:", error.message);
+  }
+}
+
 async function connectWhatsAppSession({
   sessionId,
   phoneNumber,
@@ -44,6 +58,16 @@ async function connectWhatsAppSession({
 
   const auth = await createAuthStore(sessionId);
 
+  const previous = liveSockets.get(sessionId);
+
+  if (previous) {
+    console.log(
+      `Replacing existing socket for session ${sessionId}`
+    );
+    liveSockets.delete(sessionId);
+    endSocket(previous);
+  }
+
   const socket = makeWASocket({
     auth: auth.state,
     logger,
@@ -58,6 +82,8 @@ async function connectWhatsAppSession({
       "1.0.0"
     ]
   });
+
+  liveSockets.set(sessionId, socket);
 
   let closed = false;
   let pairingRequested = false;
@@ -160,6 +186,10 @@ async function connectWhatsAppSession({
       if (update.connection === "close") {
         closed = true;
 
+        if (liveSockets.get(sessionId) === socket) {
+          liveSockets.delete(sessionId);
+        }
+
         const statusCode =
           update.lastDisconnect?.error?.output?.statusCode;
 
@@ -213,6 +243,10 @@ async function connectWhatsAppSession({
       if (closed) return;
 
       closed = true;
+
+      if (liveSockets.get(sessionId) === socket) {
+        liveSockets.delete(sessionId);
+      }
 
       resolveClosed({
         status: "disconnected",
