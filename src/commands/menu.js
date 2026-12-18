@@ -1,3 +1,4 @@
+// GitHub destination: src/commands/menu.js
 const config = require("../config");
 const os = require("os");
 const fs = require("fs");
@@ -27,65 +28,57 @@ async function menuCommand({ sock, chat, reply, settings, commandCount }) {
   }).format(new Date());
 
   const menuText = `
-╭━━━〔 ⚡ SHAHZAD ZAKHMI 007 〕━━━╮
-┃ 🤖 BOT      : ${botName}
-┃ 👑 OWNER    : ${config.OWNER_NAME}
-┃ ⏱️ UPTIME   : ${uptime}
-┃ 📚 COMMANDS : ${count} registered
-┃ 🌐 MODE     : ${mode}
-┃ ⚙️ PREFIX   : ${prefix}
-┃ 🕒 TIME     : ${now}
-┃ 💻 PLATFORM : ${os.platform()}
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
-
-╭━━〔 🌟 GENERAL 〕━━╮
-┃ ${prefix}menu  ${prefix}help
-┃ ${prefix}ping  ${prefix}alive
-┃ ${prefix}bug <details>
-╰━━━━━━━━━━━━━━━━━━╯
-
-╭━━〔 ⚙️ BOT SETTINGS 〕━━╮
-┃ ${prefix}mode public
-┃ ${prefix}mode private
-┃ ${prefix}status  ${prefix}health
-╰━━━━━━━━━━━━━━━━━━━━━━╯
-
-╭━━〔 👥 GROUP MANAGEMENT 〕━━╮
-┃ ${prefix}groupinfo  ${prefix}admins
-┃ ${prefix}tagall / ${prefix}tag\n┃ ${prefix}hidetag
-┃ ${prefix}kick / ${prefix}k\n┃ ${prefix}promote
-┃ ${prefix}demote  ${prefix}mute
-┃ ${prefix}unmute
+╭━━〔 ⚡ SHAHZAD ZAKHMI 007 〕━━╮
+┃ 🤖 ${botName}
+┃ 👑 ${config.OWNER_NAME}
+┃ ⏱️ ${uptime}
+┃ 📚 ${count} commands
+┃ 🌐 ${mode}  |  ⚙️ ${prefix}
+┃ 🕒 ${now}
 ╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 
-╭━━〔 🛡️ PROTECTION 〕━━╮
-┃ ${prefix}antilink on/off
-┃ ${prefix}welcome on/off
-┃ ${prefix}react on/off\n┃ ${prefix}funnyreact on/off
-╰━━━━━━━━━━━━━━━━━━━━╯
+🌟 *GENERAL*
+${prefix}menu
+${prefix}ping
+${prefix}bug <details>
 
-╭━━〔 🎨 MEDIA & STICKERS 〕━━╮
-┃ ${prefix}sticker
-┃ ${prefix}soundsticker
-┃ ${prefix}media  ${prefix}mediainfo
-╰━━━━━━━━━━━━━━━━━━━━━━━━╯
+⚙️ *BOT SETTINGS*
+${prefix}mode public
+${prefix}mode private
+${prefix}status
+${prefix}health
 
-╭━━〔 🎵 MUSIC & MOVIES 〕━━╮
-┃ ${prefix}play <song name>
-┃ ${prefix}play video <name>
-┃ ${prefix}movie <movie name>
-╰━━━━━━━━━━━━━━━━━━━━━━╯
+👥 *GROUP*
+${prefix}groupinfo
+${prefix}admins
+${prefix}tagall
+${prefix}hidetag
+${prefix}kick (reply)
+${prefix}promote (reply)
+${prefix}demote (reply)
+${prefix}mute / ${prefix}unmute
 
-╭━━〔 🤖 AI & EXTRA 〕━━╮
-┃ ${prefix}ai <question>
-┃ ${prefix}owner
-╰━━━━━━━━━━━━━━━━━━╯
+🛡️ *PROTECTION*
+${prefix}antilink on/off
+${prefix}welcome on/off
+${prefix}react on/off
 
-╭━━〔 📢 SHAHZAD ZAKHMI 〕━━╮
-┃ ${config.CHANNEL_URL}
-╰━━━━━━━━━━━━━━━━━━━━━━━━╯
+🎨 *MEDIA*
+${prefix}s (reply image/video)
+${prefix}as (reply video with sound)
+${prefix}vv (reply ordinary media)
+${prefix}mediainfo
 
-_ℹ️ Uptime is this process's real running time. Command count is the number of unique command names currently registered in this build._
+🎵 *MUSIC & MOVIE*
+${prefix}play <song>
+${prefix}play video <name>
+${prefix}movie <name>
+
+🤖 *AI & EXTRA*
+${prefix}ai <question>
+${prefix}owner
+
+_Use ${prefix} before each command. Some downloads depend on hosting support and source availability._
 `;
 
   if (config.DP_URL) {
