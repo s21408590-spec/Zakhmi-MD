@@ -1,10 +1,20 @@
+
 const config = require("../config");
 const os = require("os");
+const fs = require("fs");
+const path = require("path");
 
 const startTime = Date.now();
+const localDpPath = path.join(
+  process.cwd(),
+  "design_02_panel_2.png"
+);
 
 async function menuCommand({ sock, chat, reply }) {
-  const uptime = Math.floor((Date.now() - startTime) / 1000);
+  const uptime = Math.floor(
+    (Date.now() - startTime) / 1000
+  );
+
   const hours = Math.floor(uptime / 3600);
   const minutes = Math.floor((uptime % 3600) / 60);
   const seconds = uptime % 60;
@@ -36,24 +46,23 @@ async function menuCommand({ sock, chat, reply }) {
 ┃ .hidetag
 ┃ .groupinfo
 ┃ .admins
-┃ .kick  (reply)
-┃ .promote (reply)
-┃ .demote (reply)
+┃ .kick
+┃ .promote
+┃ .demote
 ┃ .mute
 ┃ .unmute
 ╰━━━━━━━━━━━━━━━━╯
 
 ╭━━〔 STICKERS & MEDIA 〕━━╮
-┃ .sticker (reply to image/video)
-┃ .soundsticker (reply to video)
-┃ .media (reply to media)
-┃ .mediainfo (reply to media)
+┃ .sticker
+┃ .soundsticker
+┃ .media
+┃ .mediainfo
 ╰━━━━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━〔 MUSIC & VIDEO 〕━━╮
 ┃ .play song name
 ┃ .song song name
-┃ .play song song name
 ┃ .play video song name
 ┃ .playvideo song name
 ╰━━━━━━━━━━━━━━━━━━━━╯
@@ -67,9 +76,17 @@ async function menuCommand({ sock, chat, reply }) {
 ┃ .bug problem details
 ╰━━━━━━━━━━━━━━━━━━╯
 
-_نوٹ: میڈیا کمانڈز صرف ایسے مواد کے لیے استعمال کریں جسے ڈاؤن لوڈ/شیئر کرنے کی آپ کو اجازت ہو۔_
+╭━━〔 OFFICIAL CHANNEL 〕━━╮
+┃ Name: Shahzad Zakhmi
+┃ Channel Link:
+┃ ${config.CHANNEL_URL}
+┃ Channel JID:
+┃ ${config.CHANNEL_JID}
+╰━━━━━━━━━━━━━━━━━━━━━━╯
 
-${config.CHANNEL_URL ? `📢 WhatsApp Channel: ${config.CHANNEL_URL}` : ""}
+📢 Follow Shahzad Zakhmi Official Channel
+
+_نوٹ: میڈیا صرف اجازت یافتہ مواد کے لیے استعمال کریں۔_
 _إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ_
 `;
 
@@ -78,9 +95,18 @@ _إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ_
       image: { url: config.DP_URL },
       caption: menuText
     });
-  } else {
-    await reply(menuText);
+    return;
   }
+
+  if (fs.existsSync(localDpPath)) {
+    await sock.sendMessage(chat, {
+      image: fs.readFileSync(localDpPath),
+      caption: menuText
+    });
+    return;
+  }
+
+  await reply(menuText);
 }
 
 module.exports = menuCommand;
