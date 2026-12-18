@@ -19,6 +19,7 @@ const {
 } = require("../db/repositories/sessions");
 
 const { closeDatabase } = require("../db/pool");
+const { getSettings } = require("../db/repositories/settings");
 const messageHandler = require("../handlers/message");
 
 const workerId =
@@ -163,6 +164,27 @@ async function runSession(sessionId) {
               error.message
             );
           }
+        },
+
+        onGroupParticipantsUpdate: async (event) => {
+          if (shuttingDown || leaseLost || event?.action !== "add") return;
+          const groupSettings = await getSettings(claim.visitorId);
+          const enabled = groupSettings?.settings?.groups?.[event.id]?.welcome === true;
+          if (!enabled) return;
+
+          const members = Array.isArray(event.participants) ? event.participants : [];
+          if (!members.length) return;
+          const mentions = members.map(member =>
+            typeof member === "string" ? member : member.id
+          ).filter(Boolean);
+          if (!mentions.length) return;
+
+          await currentConnection.socket.sendMessage(event.id, {
+            text: `╭━━〔 🌸 WELCOME 〕━━╮\n` +
+              mentions.map(jid => `┃ خوش آمدید @${jid.split("@")[0]}!`).join("\n") +
+              `\n╰━━━━━━━━━━━━━━━━╯\nSHAHZAD MD BOT`,
+            mentions
+          });
         },
 
         onStatus: async (status) => {
