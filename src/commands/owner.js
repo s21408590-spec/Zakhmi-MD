@@ -3,7 +3,7 @@ const config = require("../config");
 const { getMode } = require("../store");
 const os = require("os");
 
-async function ownerCommand({ args = [], sender, isOwner, reply }) {
+async function ownerCommand({ args = [], sender, isOwner, settings, reply }) {
   if (!isOwner) {
     await reply("❌ This command is only for the bot owner.");
     return;
@@ -18,7 +18,7 @@ async function ownerCommand({ args = [], sender, isOwner, reply }) {
       "╭━━〔 OWNER STATUS 〕━━╮\n" +
       `🤖 Bot: ${config.BOT_NAME}\n` +
       `👑 Owner: ${config.OWNER_NAME}\n` +
-      `🌐 Mode: ${getMode()}\n` +
+      `🌐 Mode: ${String(settings?.bot_mode || getMode()).toUpperCase()}\n` +
       `📦 Version: ${config.VERSION}\n` +
       `💻 Platform: ${os.platform()}\n` +
       `🧠 RAM: ${(memory.rss / 1024 / 1024).toFixed(2)} MB\n` +
@@ -31,7 +31,7 @@ async function ownerCommand({ args = [], sender, isOwner, reply }) {
     await reply(
       "✅ *SHAHZAD-MD HEALTH CHECK*\n\n" +
       "Status: Running\n" +
-      `Mode: ${getMode()}\n` +
+      `Mode: ${String(settings?.bot_mode || getMode()).toUpperCase()}\n` +
       `Node.js: ${process.version}\n` +
       "Connection: Check bot logs"
     );
