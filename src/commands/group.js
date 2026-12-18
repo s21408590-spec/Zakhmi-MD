@@ -1,6 +1,6 @@
 const { updateSettings } = require("../db/repositories/settings");
 
-const TOGGLE_COMMANDS = new Set(["antilink", "welcome", "react"]);
+const TOGGLE_COMMANDS = new Set(["antilink", "welcome", "react", "funnyreact"]);
 
 function currentGroupSettings(settings, chat) {
   const root = settings?.settings && typeof settings.settings === "object"
@@ -83,7 +83,7 @@ async function groupCommand({
     const mentions = participants.map(p => p.id);
     const label = args.join(" ") || "Attention Everyone!";
     return sock.sendMessage(chat, {
-      text: `📢 ${label}\n\n` + mentions.map(id => "@" + id.split("@")[0]).join(" "),
+      text: `📢 ${label}\n\n` + mentions.map(id => "┃ @" + id.split("@")[0]).join("\\n"),
       mentions
     }, { quoted: msg });
   }
