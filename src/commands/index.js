@@ -39,7 +39,10 @@ const groupCommands = [
   "promote",
   "demote",
   "mute",
-  "unmute"
+  "unmute",
+  "antilink",
+  "welcome",
+  "react"
 ];
 
 const aliases = {
@@ -321,8 +324,22 @@ async function handleCommand(context) {
   }
 }
 
+function getCommandCount() {
+  const names = new Set([
+    ...Object.keys(commands).filter(name => name !== "group"),
+    ...Object.keys(aliases),
+    ...groupCommands,
+    "soundsticker",
+    "status",
+    "health",
+    "mediainfo"
+  ]);
+  return names.size;
+}
+
 module.exports = {
   commands,
   aliases,
-  handleCommand
+  handleCommand,
+  getCommandCount
 };
