@@ -1,5 +1,6 @@
 
 const config = require("../config");
+const redis = require("../queue/redis");
 
 const {
   getText,
@@ -11,7 +12,8 @@ const {
 } = require("../db/repositories/settings");
 
 const {
-  handleCommand
+  handleCommand,
+  getCommandCount
 } = require("../commands");
 
 const {
@@ -43,8 +45,16 @@ async function messageHandler(sock, update, sessionContext = {}) {
 
         const text = getText(content || {});
 
+        // Load this visitor's settings before parsing the prefix. Previously
+        // the handler always used the global prefix, so .setprefix appeared
+        // to save but did not actually change command parsing.
+        const visitorSettings = sessionContext.visitorId
+          ? await getSettings(sessionContext.visitorId)
+          : null;
+
         const prefix =
           sessionContext.prefix ||
+          visitorSettings?.prefix ||
           config.PREFIX ||
           ".";
 
@@ -52,7 +62,7 @@ async function messageHandler(sock, update, sessionContext = {}) {
         // but allow manually typed commands from its linked phone.
         const fromMe = Boolean(msg.key?.fromMe);
 
-        if (!text || !text.startsWith(prefix)) {
+        if (!text) {
           continue;
         }
 
@@ -103,21 +113,11 @@ async function messageHandler(sock, update, sessionContext = {}) {
           fromMe || (linkedNumber && sender === linkedNumber)
         );
 
-        let settings = null;
-
-        if (sessionContext.visitorId) {
-          settings = await getSettings(
-            sessionContext.visitorId
-          );
-        }
+        const settings = visitorSettings;
 
         const botMode = String(
           settings?.bot_mode || "public"
         ).toLowerCase();
-
-        if (botMode === "private" && !ownerStatus) {
-          continue;
-        }
 
         const isGroup = chat.endsWith("@g.us");
 
@@ -156,6 +156,69 @@ async function messageHandler(sock, update, sessionContext = {}) {
           }
         }
 
+        // Per-group automation settings are stored in this visitor's JSONB settings.
+        const groupSettings = isGroup
+          ? (settings?.settings?.groups?.[chat] || {})
+          : {};
+
+        // Optional automatic reactions. Ignore messages sent by this bot account.
+        if (isGroup && groupSettings.react === true && !fromMe) {
+          try {
+            await sock.sendMessage(chat, {
+              react: { text: "❤️", key: msg.key }
+            });
+          } catch (error) {
+            console.error("Auto reaction failed:", error.message);
+          }
+        }
+
+        // Anti-link: admins are exempt. First violation warns; the second
+        // violation within 24 hours removes the member if the bot is an admin.
+        const containsLink = /(?:https?:\/\/|www\.|chat\.whatsapp\.com\/|whatsapp\.com\/channel\/)/i.test(text);
+        if (
+          isGroup && groupSettings.antilink === true && containsLink &&
+          !fromMe && !isAdmin
+        ) {
+          if (!isBotAdmin) {
+            await sock.sendMessage(chat, {
+              text: "⚠️ Anti-link آن ہے، لیکن کارروائی کے لیے بوٹ کو ایڈمن بنائیں۔"
+            }, { quoted: msg });
+            continue;
+          }
+
+          try {
+            await sock.sendMessage(chat, { delete: msg.key });
+            const warningKey = `shahzad:antilink:${sessionContext.sessionId}:${chat}:${sender}`;
+            const warningCount = await redis.incr(warningKey);
+            if (warningCount === 1) {
+              await redis.expire(warningKey, 86400);
+              await sock.sendMessage(chat, {
+                text: `⚠️ @${sender} لنک بھیجنا منع ہے۔ یہ پہلی وارننگ ہے۔`,
+                mentions: [msg.key.participant || chat]
+              });
+            } else {
+              await sock.groupParticipantsUpdate(
+                chat,
+                [msg.key.participant || chat],
+                "remove"
+              );
+              await sock.sendMessage(chat, {
+                text: `⛔ @${sender} دوسری بار لنک بھیجنے پر گروپ سے ہٹا دیا گیا۔`,
+                mentions: [msg.key.participant || chat]
+              });
+              await redis.del(warningKey);
+            }
+          } catch (error) {
+            console.error("Anti-link action failed:", error.message);
+          }
+          continue;
+        }
+
+        // Group automations above run for ordinary messages too. Only now
+        // apply private mode and the command prefix to command execution.
+        if (botMode === "private" && !ownerStatus) continue;
+        if (!text.startsWith(prefix)) continue;
+
         const reply = async message => {
           return sock.sendMessage(
             chat,
@@ -182,6 +245,7 @@ async function messageHandler(sock, update, sessionContext = {}) {
           visitorId: sessionContext.visitorId,
           sessionId: sessionContext.sessionId,
           phoneNumber: sessionContext.phoneNumber,
+          commandCount: getCommandCount(),
 
           settings: settings || {
             prefix: ".",
