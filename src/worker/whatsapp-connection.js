@@ -1,4 +1,3 @@
-
 const pino = require("pino");
 
 const { createAuthStore } = require("./auth-store");
@@ -14,6 +13,7 @@ async function connectWhatsAppSession({
   phoneNumber,
   workerId,
   onPairingCode,
+  onMessage,
   onStatus
 }) {
   if (!sessionId) {
@@ -37,7 +37,9 @@ async function connectWhatsAppSession({
     baileys.default?.DisconnectReason;
 
   if (typeof makeWASocket !== "function") {
-    throw new Error("Baileys socket function is unavailable.");
+    throw new Error(
+      "Baileys socket function is unavailable."
+    );
   }
 
   const auth = await createAuthStore(sessionId);
@@ -45,28 +47,67 @@ async function connectWhatsAppSession({
   const socket = makeWASocket({
     auth: auth.state,
     logger,
+
     printQRInTerminal: false,
     markOnlineOnConnect: false,
     syncFullHistory: false,
-    browser: ["SHAHZAD MD", "Chrome", "1.0.0"]
+
+    browser: [
+      "SHAHZAD MD",
+      "Chrome",
+      "1.0.0"
+    ]
   });
 
   let closed = false;
   let pairingRequested = false;
   let resolveClosed;
 
-  const closedPromise = new Promise((resolve) => {
+  const closedPromise = new Promise(resolve => {
     resolveClosed = resolve;
   });
 
+  // Save WhatsApp authentication data.
   socket.ev.on("creds.update", async () => {
     try {
       await auth.saveCreds();
     } catch (error) {
-      console.error("Auth save failed:", error.message);
+      console.error(
+        "Auth save failed:",
+        error.message
+      );
     }
   });
 
+  // Receive incoming WhatsApp messages.
+  socket.ev.on("messages.upsert", async (update) => {
+    try {
+      if (closed) return;
+
+      if (!update || !Array.isArray(update.messages)) {
+        return;
+      }
+
+      if (typeof onMessage !== "function") {
+        return;
+      }
+
+      // Ignore historical sync messages.
+      if (update.type !== "notify") {
+        return;
+      }
+
+      await onMessage(update);
+
+    } catch (error) {
+      console.error(
+        "Incoming message event error:",
+        error.message
+      );
+    }
+  });
+
+  // Connection and pairing events.
   socket.ev.on("connection.update", async (update) => {
     try {
       if (
@@ -85,6 +126,7 @@ async function connectWhatsAppSession({
           if (typeof onPairingCode === "function") {
             await onPairingCode(code);
           }
+
         } catch (error) {
           pairingRequested = false;
           throw error;
@@ -145,6 +187,7 @@ async function connectWhatsAppSession({
           loggedOut
         });
       }
+
     } catch (error) {
       console.error(
         "WhatsApp connection event error:",
@@ -167,20 +210,23 @@ async function connectWhatsAppSession({
     isClosed: () => closed,
 
     close: async () => {
-      if (!closed) {
-        closed = true;
+      if (closed) return;
 
-        resolveClosed({
-          status: "disconnected",
-          forced: true,
-          loggedOut: false
-        });
+      closed = true;
 
-        try {
-          socket.end(undefined);
-        } catch (error) {
-          console.error("Socket close error:", error.message);
-        }
+      resolveClosed({
+        status: "disconnected",
+        forced: true,
+        loggedOut: false
+      });
+
+      try {
+        socket.end(undefined);
+      } catch (error) {
+        console.error(
+          "Socket close error:",
+          error.message
+        );
       }
     }
   };
