@@ -22,8 +22,13 @@ const config = {
 
   TIMEZONE: process.env.TIMEZONE || "Asia/Karachi",
 
-  CHANNEL_URL: process.env.OFFICIAL_CHANNEL_URL || "",
-  CHANNEL_JID: process.env.CHANNEL_JID || "",
+  CHANNEL_URL:
+    process.env.OFFICIAL_CHANNEL_URL ||
+    "https://whatsapp.com/channel/0029Vb9kgmeld7nQ2BCcte22",
+
+  CHANNEL_JID:
+    process.env.CHANNEL_JID ||
+    "120363412390960714@newsletter",
 
   DP_URL: process.env.OFFICIAL_DP_URL || "",
 
