@@ -52,8 +52,8 @@ async function menuCommand({ sock, chat, reply, settings, commandCount }) {
 
 ╭━━〔 👥 GROUP MANAGEMENT 〕━━╮
 ┃ ${prefix}groupinfo  ${prefix}admins
-┃ ${prefix}tagall  ${prefix}hidetag
-┃ ${prefix}kick  ${prefix}promote
+┃ ${prefix}tagall / ${prefix}tag\n┃ ${prefix}hidetag
+┃ ${prefix}kick / ${prefix}k\n┃ ${prefix}promote
 ┃ ${prefix}demote  ${prefix}mute
 ┃ ${prefix}unmute
 ╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯
@@ -61,7 +61,7 @@ async function menuCommand({ sock, chat, reply, settings, commandCount }) {
 ╭━━〔 🛡️ PROTECTION 〕━━╮
 ┃ ${prefix}antilink on/off
 ┃ ${prefix}welcome on/off
-┃ ${prefix}react on/off
+┃ ${prefix}react on/off\n┃ ${prefix}funnyreact on/off
 ╰━━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━〔 🎨 MEDIA & STICKERS 〕━━╮
