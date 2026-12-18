@@ -145,9 +145,16 @@ function trackOutgoing(sock, sessionId) {
   sock.sendMessage = async (jid, content, options = {}) => {
     const messageId = options.messageId || newBotMessageId();
 
+    // Mark the requested ID before sending (for fast linked-device echoes),
+    // then mark Baileys' returned ID as well in case that version generated
+    // or replaced the outgoing message ID internally.
     await markBotMessage(sessionId, messageId);
-
-    return original(jid, content, { ...options, messageId });
+    const result = await original(jid, content, { ...options, messageId });
+    const actualId = result?.key?.id;
+    if (actualId && actualId !== messageId) {
+      await markBotMessage(sessionId, actualId);
+    }
+    return result;
   };
 
   sock.__outgoingTracked = true;
