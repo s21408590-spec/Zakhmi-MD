@@ -1,9 +1,12 @@
+// GitHub destination: src/commands/music.js
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
 const youtubedl = require("youtube-dl-exec");
 const ffmpegPath = require("ffmpeg-static");
+
+// youtube-dl-exec uses yt-dlp; ffmpeg-static supplies the merge/conversion binary.
 
 const AUDIO_MAX_BYTES = 15 * 1024 * 1024;
 const VIDEO_MAX_BYTES = 60 * 1024 * 1024;
