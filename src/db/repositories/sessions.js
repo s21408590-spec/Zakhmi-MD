@@ -20,6 +20,35 @@ async function createSession(visitorId, phoneNumber = null) {
   return result.rows[0];
 }
 
+// Called when the user asks for a new pairing code. Clears a stale "error" or
+// "logged_out" state so the status page does not report the previous failure.
+// Only a logged-out session loses its saved auth keys, because WhatsApp has
+// already invalidated them and they cannot be reused.
+async function prepareSessionForPairing(sessionId) {
+  const before = await getSessionById(sessionId);
+
+  if (!before) return null;
+
+  if (before.status === "logged_out") {
+    await query(
+      `DELETE FROM whatsapp_auth_state WHERE session_id = $1`,
+      [sessionId]
+    );
+  }
+
+  if (before.status === "connected") return before;
+
+  const result = await query(
+    `UPDATE whatsapp_sessions
+     SET status = 'pairing', updated_at = NOW()
+     WHERE id = $1
+     RETURNING *`,
+    [sessionId]
+  );
+
+  return result.rows[0] || null;
+}
+
 async function getSessionByVisitorId(visitorId) {
   const result = await query(
     `SELECT *
@@ -64,10 +93,10 @@ async function updateSessionStatus(
 
   const result = await query(
     `UPDATE whatsapp_sessions
-     SET status = $2,
+     SET status = $2::varchar,
          worker_id = $3,
          last_connected_at = CASE
-           WHEN $2 = 'connected' THEN NOW()
+           WHEN $2::varchar = 'connected' THEN NOW()
            ELSE last_connected_at
          END,
          updated_at = NOW()
@@ -113,6 +142,7 @@ async function getSessionsForWorker(workerId, limit = 50) {
 
 module.exports = {
   createSession,
+  prepareSessionForPairing,
   getSessionByVisitorId,
   getSessionById,
   updateSessionStatus,

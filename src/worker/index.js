@@ -41,6 +41,18 @@ function wait(ms) {
 }
 
 async function runSession(sessionId) {
+  // A retry for the same session replaces the running socket so the user
+  // gets a fresh pairing code instead of a second parallel socket.
+  const running = activeSessions.get(sessionId);
+
+  if (running) {
+    await running.stop();
+
+    for (let i = 0; i < 50 && activeSessions.has(sessionId); i++) {
+      await wait(100);
+    }
+  }
+
   const claim = await claimSession(sessionId, workerId);
 
   if (!claim.claimed) {
@@ -55,6 +67,7 @@ async function runSession(sessionId) {
   let leaseLost = false;
   let heartbeatBusy = false;
   let reconnectAttempt = 0;
+  let stopped = false;
 
   const heartbeat = setInterval(async () => {
     if (heartbeatBusy || shuttingDown) return;
@@ -85,6 +98,13 @@ async function runSession(sessionId) {
   }, 20000);
 
   activeSessions.set(sessionId, {
+    stop: async () => {
+      stopped = true;
+
+      if (currentConnection) {
+        await currentConnection.close();
+      }
+    },
     close: async () => {
       if (currentConnection) {
         await currentConnection.close();
@@ -99,7 +119,7 @@ async function runSession(sessionId) {
       throw new Error("WhatsApp session was not found.");
     }
 
-    while (!shuttingDown && !leaseLost) {
+    while (!shuttingDown && !leaseLost && !stopped) {
       reconnectAttempt += 1;
 
       console.log(
@@ -152,12 +172,16 @@ async function runSession(sessionId) {
         }
       });
 
+      if (stopped) {
+        await currentConnection.close();
+      }
+
       const result =
         await currentConnection.waitUntilClosed();
 
       currentConnection = null;
 
-      if (shuttingDown || leaseLost) break;
+      if (shuttingDown || leaseLost || stopped) break;
 
       if (result.loggedOut) {
         console.log(`Session logged out: ${sessionId}`);
