@@ -1,3 +1,4 @@
+// GitHub destination: src/commands/index.js
 const config = require("../config");
 
 const ping = require("./ping");
@@ -42,22 +43,23 @@ const groupCommands = [
   "unmute",
   "antilink",
   "welcome",
-  "react",
-  "funnyreact"
+  "react"
 ];
 
 const aliases = {
   p: "ping",
-  s: "sticker",
-  as: "soundsticker",
-  k: "kick",
-  tag: "tagall",
   m: "menu",
   help: "menu",
   alive: "ping",
 
   sound: "soundsticker",
+  as: "soundsticker",
   simage: "sticker",
+  s: "sticker",
+  vv: "media",
+  tiktok: "media",
+  dp: "media",
+  time: "ping",
 
   play: "music",
   song: "music",
@@ -216,8 +218,7 @@ async function handleCommand(context) {
 
     // Media commands
     if (
-      name === "media" ||
-      name === "mediainfo"
+      ["media", "mediainfo", "vv", "tiktok", "dp"].includes(name)
     ) {
       await media({
         ...context,
