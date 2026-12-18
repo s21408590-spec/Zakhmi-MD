@@ -1,105 +1,32 @@
 const config = require("../config");
+const os = require("os");
 
-function formatUptime(seconds) {
-  const total = Math.max(0, Math.floor(Number(seconds) || 0));
-  const days = Math.floor(total / 86400);
-  const hours = Math.floor((total % 86400) / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  return `${days}d ${hours}h ${minutes}m ${secs}s`;
+function fmtUptime(value) {
+  const s = Math.max(0, Math.floor(value || 0));
+  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 }
-
-function box(title, lines) {
-  return [
-    `╭─〔 ${title} 〕`,
-    ...lines.map(line => `│ ${line}`),
-    "╰────────────"
-  ].join("\n");
+function category(title, rows) {
+  return [`╭─〔 ${title} 〕`, ...rows.map(x => `│ ${x}`), "╰────────────"].join("\n");
 }
-
-async function menuCommand({ reply, settings, commandCount }) {
-  const prefix = settings?.prefix || config.PREFIX || ".";
-  const botName = settings?.bot_name || config.BOT_NAME || "SHAHZAD ZAKHMI 007";
-  const owner = config.OWNER_NAME || "SHAHZAD MD";
-  const mode = String(settings?.bot_mode || config.DEFAULT_MODE || "PUBLIC").toUpperCase();
-  const count = Number.isFinite(commandCount) ? commandCount : 0;
-  const uptime = formatUptime(process.uptime());
-
-  const now = new Intl.DateTimeFormat("en-PK", {
-    timeZone: config.TIMEZONE || "Asia/Karachi",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true
-  }).format(new Date());
-
-  // Keep the first screen compact. WhatsApp automatically folds the
-  // remaining text under "Read more" when the message is long enough.
-  const sections = [
-    box("⚡ GENERAL", [
-      `📖 ${prefix}menu`,
-      `🏓 ${prefix}ping`,
-      `🐞 ${prefix}bug <details>`
-    ]),
-    box("⚙️ BOT SETTINGS", [
-      `🌍 ${prefix}mode public`,
-      `🔒 ${prefix}mode private`,
-      `📊 ${prefix}status`,
-      `🩺 ${prefix}health`
-    ]),
-    box("👥 GROUP", [
-      `📋 ${prefix}groupinfo`,
-      `👮 ${prefix}admins`,
-      `📣 ${prefix}tagall`,
-      `🫥 ${prefix}hidetag`,
-      `🥾 ${prefix}kick`,
-      `⬆️ ${prefix}promote`,
-      `⬇️ ${prefix}demote`,
-      `🔇 ${prefix}mute`,
-      `🔊 ${prefix}unmute`
-    ]),
-    box("🛡️ PROTECTION", [
-      `🔗 ${prefix}antilink on/off`,
-      `👋 ${prefix}welcome on/off`,
-      `💗 ${prefix}react on/off`
-    ]),
-    box("🎨 MEDIA & STICKERS", [
-      `🖼️ ${prefix}sticker (reply to image/video)`,
-      `🔊 ${prefix}soundsticker (reply to video with sound)`,
-      `🗂️ ${prefix}media`,
-      `ℹ️ ${prefix}mediainfo`
-    ]),
-    box("🎵 MUSIC & MOVIES", [
-      `🎧 ${prefix}play <song name>`,
-      `🎬 ${prefix}play video <name>`,
-      `🍿 ${prefix}movie <movie name>`
-    ]),
-    box("🤖 AI & OWNER", [
-      `🧠 ${prefix}ai <question>`,
-      `👑 ${prefix}owner`
-    ])
-  ];
-
-  const menuText = [
-    `⚡ 👑 *${botName}* 👑 ⚡`,
-    "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-    "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+async function menuCommand({ sock, chat, reply, settings, commandCount }) {
+  const p = settings?.prefix || config.PREFIX || ".";
+  const name = settings?.bot_name || config.BOT_NAME || "SHAHZAD ZAKHMI 007";
+  const time = new Intl.DateTimeFormat("en-PK", { timeZone: config.TIMEZONE || "Asia/Karachi", hour: "2-digit", minute: "2-digit", hour12: true }).format(new Date());
+  const text = [
+    `⚡👑 *${name}* 👑⚡`,
+    `🤖 Bot: ${name}  |  👑 Owner: ${config.OWNER_NAME || "SHAHZAD MD"}`,
+    `⏱️ Uptime: ${fmtUptime(process.uptime())}  |  📚 Commands: ${commandCount || 0}`,
+    `🌐 Mode: ${String(settings?.bot_mode || config.DEFAULT_MODE || "PUBLIC").toUpperCase()}  |  🕒 ${time}`,
     "",
-    `🤖 BOT: ${botName}`,
-    `👑 OWNER: ${owner}`,
-    `⏱️ UPTIME: ${uptime}`,
-    `📚 COMMANDS: ${count} registered`,
-    `🌐 MODE: ${mode}`,
-    `⚙️ PREFIX: ${prefix}`,
-    `🕒 TIME: ${now}`,
+    category("🌟 GENERAL", [`📖 ${p}menu`, `🏓 ${p}ping`, `🟢 ${p}alive`, `👤 ${p}me`, `🕒 ${p}time`, `📅 ${p}date`]),
+    category("👥 GROUP", [`🏷️ ${p}tagall`, `🙈 ${p}hidetag`, `👮 ${p}admins`, `ℹ️ ${p}groupinfo`, `🥾 ${p}kick`, `⬆️ ${p}promote`, `⬇️ ${p}demote`]),
+    category("🛡️ PROTECTION", [`🔗 ${p}antilink on/off`, `👋 ${p}welcome on/off`, `💗 ${p}react on/off`]),
+    category("🎨 MEDIA", [`🖼️ ${p}s`, `🔊 ${p}soundsticker`, `📎 ${p}media`, `🎵 ${p}play song name`, `🎬 ${p}play video name`, `🍿 ${p}movie name`]),
+    category("🎉 FUN & TEXT", [`😄 ${p}joke`, `✒️ ${p}shayari`, `💬 ${p}quote`, `🧠 ${p}fact`, `🎲 ${p}dice`, `🪙 ${p}coin`, `🔠 ${p}upper text`, `🔡 ${p}lower text`, `🔁 ${p}reverse text`]),
     "",
-    ...sections,
-    "",
-    config.CHANNEL_URL ? `📢 CHANNEL: ${config.CHANNEL_URL}` : "",
-    "_ہر کمانڈ الگ لائن میں ہے۔ مزید کمانڈز دیکھنے کے لیے Read more کھولیں۔_"
+    "_مزید کمانڈز دیکھنے کے لیے WhatsApp کا Read more کھولیں۔_",
+    config.CHANNEL_URL ? `📢 Channel: ${config.CHANNEL_URL}` : ""
   ].filter(Boolean).join("\n");
-
-  return reply(menuText);
+  await reply(text);
 }
-
 module.exports = menuCommand;
