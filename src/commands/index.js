@@ -1,4 +1,3 @@
-// GitHub destination: src/commands/index.js
 const config = require("../config");
 
 const ping = require("./ping");
@@ -12,6 +11,7 @@ const music = require("./music");
 const movie = require("./movie");
 const ai = require("./ai");
 const bug = require("./bug");
+const { runExtraCommand } = require("./extras");
 
 const {
   updateSettings
@@ -53,20 +53,20 @@ const aliases = {
   alive: "ping",
 
   sound: "soundsticker",
-  as: "soundsticker",
   simage: "sticker",
   s: "sticker",
-  vv: "media",
-  tiktok: "media",
-  dp: "media",
-  time: "ping",
+  as: "soundsticker",
+  k: "kick",
 
   play: "music",
   song: "music",
   video: "music",
   playvideo: "music",
   playaudio: "music",
-  audio: "music"
+  audio: "music",
+  uptime: "ping",
+  runtime: "ping",
+  poetry: "poetry"
 };
 
 async function handleMode(context, args) {
@@ -218,7 +218,8 @@ async function handleCommand(context) {
 
     // Media commands
     if (
-      ["media", "mediainfo", "vv", "tiktok", "dp"].includes(name)
+      name === "media" ||
+      name === "mediainfo"
     ) {
       await media({
         ...context,
@@ -314,6 +315,15 @@ async function handleCommand(context) {
       return true;
     }
 
+    // Safe utility, fun, text and personal audio commands imported from the companion bot.
+    const extraHandled = await runExtraCommand({
+      ...context,
+      command: name,
+      args,
+      prefix
+    });
+    if (extraHandled) return true;
+
     return false;
 
   } catch (error) {
@@ -335,10 +345,10 @@ function getCommandCount() {
     ...Object.keys(commands).filter(name => name !== "group"),
     ...Object.keys(aliases),
     ...groupCommands,
-    "soundsticker",
+    "soundsticker", "s", "as", "k",
     "status",
     "health",
-    "mediainfo"
+    "mediainfo", "time", "date", "joke", "shayari", "poetry", "quote", "fact", "dice", "coin", "flip", "count", "upper", "lower", "reverse", "trim", "encode", "base64", "decode", "uuid", "random", "me"
   ]);
   return names.size;
 }
