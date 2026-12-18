@@ -1,3 +1,4 @@
+// GitHub destination: src/commands/media.js
 
 const {
   downloadMediaMessage
@@ -11,6 +12,7 @@ async function mediaCommand({
   reply
 }) {
   const action = (command || "").toLowerCase();
+  // .vv is an alias for re-sending ordinary quoted media; it does not bypass View Once privacy.
 
   const context =
     msg.message?.extendedTextMessage?.contextInfo;
