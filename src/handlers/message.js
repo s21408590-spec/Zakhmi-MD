@@ -162,10 +162,16 @@ async function messageHandler(sock, update, sessionContext = {}) {
           : {};
 
         // Optional automatic reactions. Ignore messages sent by this bot account.
-        if (isGroup && groupSettings.react === true && !fromMe) {
+        if (isGroup && !fromMe && (groupSettings.react === true || groupSettings.funnyreact === true)) {
+          const normalReactions = ["❤️", "🔥", "✨", "💯", "😍", "🥰", "👏", "🤝", "💖", "⚡", "🌹", "👍"];
+          const funnyReactions = ["😂", "🤣", "😭", "🤡", "💀", "🙈", "😹", "🤪", "😜", "🫡", "🤦", "😎"];
+          const pool = groupSettings.funnyreact === true
+            ? funnyReactions
+            : normalReactions;
+          const reaction = pool[Math.floor(Math.random() * pool.length)];
           try {
             await sock.sendMessage(chat, {
-              react: { text: "❤️", key: msg.key }
+              react: { text: reaction, key: msg.key }
             });
           } catch (error) {
             console.error("Auto reaction failed:", error.message);
