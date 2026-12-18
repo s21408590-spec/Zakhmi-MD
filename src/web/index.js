@@ -63,15 +63,28 @@ async function startServer() {
   });
 }
 
+// Stops the HTTP server and the pairing subscriber. Does not close the shared
+// Redis or PostgreSQL connections; the caller owns them.
+async function stopWeb() {
+  if (server) {
+    const closing = new Promise(resolve => server.close(resolve));
+
+    if (typeof server.closeIdleConnections === "function") {
+      server.closeIdleConnections();
+    }
+
+    await closing;
+    server = null;
+  }
+
+  await closePairingEvents();
+}
+
 async function shutdown(signal) {
   console.log(`Shutdown: ${signal}`);
 
   try {
-    if (server) {
-      await new Promise(resolve => server.close(resolve));
-    }
-
-    await closePairingEvents();
+    await stopWeb();
 
     const redis = require("../queue/redis");
     const { closeQueues } = require("../queue/queues");
@@ -88,10 +101,15 @@ async function shutdown(signal) {
   }
 }
 
-process.once("SIGINT", () => shutdown("SIGINT"));
-process.once("SIGTERM", () => shutdown("SIGTERM"));
+module.exports = { startServer, stopWeb };
 
-startServer().catch(error => {
-  console.error("Startup failed:", error);
-  process.exit(1);
-});
+// Standalone mode (npm run start:web): behaves exactly as before.
+if (require.main === module) {
+  process.once("SIGINT", () => shutdown("SIGINT"));
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+
+  startServer().catch(error => {
+    console.error("Startup failed:", error);
+    process.exit(1);
+  });
+}

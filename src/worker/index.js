@@ -222,75 +222,92 @@ async function runSession(sessionId) {
   }
 }
 
-if (!process.env.REDIS_URL) {
-  throw new Error("REDIS_URL is missing.");
-}
+let sessionWorker = null;
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is missing.");
-}
+function startWorker() {
+  if (sessionWorker) return sessionWorker;
 
-const sessionWorker = new Worker(
-  "whatsapp-sessions",
-
-  async (job) => {
-    if (job.name !== "claim-session") {
-      throw new Error(`Unknown job type: ${job.name}`);
-    }
-
-    const { sessionId } = job.data || {};
-
-    if (!sessionId) {
-      throw new Error("sessionId is required.");
-    }
-
-    return runSession(sessionId);
-  },
-
-  {
-    connection: redis,
-    concurrency,
-    lockDuration: 60000,
-    stalledInterval: 30000,
-    maxStalledCount: 2
+  if (!process.env.REDIS_URL) {
+    throw new Error("REDIS_URL is missing.");
   }
-);
 
-sessionWorker.on("completed", (job) => {
-  console.log(`Session job completed: ${job.id}`);
-});
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is missing.");
+  }
 
-sessionWorker.on("failed", (job, error) => {
-  console.error(
-    `Session job failed: ${job?.id || "unknown"}`,
-    error.message
+  sessionWorker = new Worker(
+    "whatsapp-sessions",
+
+    async (job) => {
+      if (job.name !== "claim-session") {
+        throw new Error(`Unknown job type: ${job.name}`);
+      }
+
+      const { sessionId } = job.data || {};
+
+      if (!sessionId) {
+        throw new Error("sessionId is required.");
+      }
+
+      return runSession(sessionId);
+    },
+
+    {
+      connection: redis,
+      concurrency,
+      lockDuration: 60000,
+      stalledInterval: 30000,
+      maxStalledCount: 2
+    }
   );
-});
 
-sessionWorker.on("error", (error) => {
-  console.error("Worker error:", error.message);
-});
+  sessionWorker.on("completed", (job) => {
+    console.log(`Session job completed: ${job.id}`);
+  });
 
-console.log(
-  `SHAHZAD MD Worker started: ${workerId} (concurrency ${concurrency})`
-);
+  sessionWorker.on("failed", (job, error) => {
+    console.error(
+      `Session job failed: ${job?.id || "unknown"}`,
+      error.message
+    );
+  });
 
-async function shutdown(signal) {
+  sessionWorker.on("error", (error) => {
+    console.error("Worker error:", error.message);
+  });
+
+  console.log(
+    `SHAHZAD MD Worker started: ${workerId} (concurrency ${concurrency})`
+  );
+
+  return sessionWorker;
+}
+
+// Stops WhatsApp sessions and the queue worker. Does not close the shared
+// Redis or PostgreSQL connections; the caller owns them.
+async function stopWorker(signal = "stop") {
   if (shuttingDown) return;
 
   shuttingDown = true;
 
   console.log(`Worker shutting down: ${signal}`);
 
-  try {
-    const closing = [];
+  const closing = [];
 
-    for (const session of activeSessions.values()) {
-      closing.push(session.close());
-    }
+  for (const session of activeSessions.values()) {
+    closing.push(session.close());
+  }
 
-    await Promise.allSettled(closing);
+  await Promise.allSettled(closing);
+
+  if (sessionWorker) {
     await sessionWorker.close();
+  }
+}
+
+async function shutdown(signal) {
+  try {
+    await stopWorker(signal);
     await redis.quit();
     await closeDatabase();
 
@@ -307,5 +324,12 @@ async function shutdown(signal) {
   }
 }
 
-process.once("SIGINT", () => shutdown("SIGINT"));
-process.once("SIGTERM", () => shutdown("SIGTERM"));
+module.exports = { startWorker, stopWorker };
+
+// Standalone mode (npm run worker): behaves exactly as before.
+if (require.main === module) {
+  startWorker();
+
+  process.once("SIGINT", () => shutdown("SIGINT"));
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+}
