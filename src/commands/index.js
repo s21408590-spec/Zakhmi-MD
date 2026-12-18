@@ -42,11 +42,16 @@ const groupCommands = [
   "unmute",
   "antilink",
   "welcome",
-  "react"
+  "react",
+  "funnyreact"
 ];
 
 const aliases = {
   p: "ping",
+  s: "sticker",
+  as: "soundsticker",
+  k: "kick",
+  tag: "tagall",
   m: "menu",
   help: "menu",
   alive: "ping",
