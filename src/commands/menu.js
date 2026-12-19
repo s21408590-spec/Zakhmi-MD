@@ -1,89 +1,166 @@
+
 const config = require("../config");
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 
-const AUDIO_DIR = path.join(__dirname, "media", "me");
-const MENU_VOICE = path.join(AUDIO_DIR, "AUD-20261212-WA0052.mp3");
+const MENU_IMAGE = path.join(
+  __dirname, "..", "..", "design_02_panel_2.png"
+);
 
 function uptimeText() {
-  const total = Math.floor(process.uptime());
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return `${h}h ${m}m ${s}s`;
+  const s = Math.floor(process.uptime());
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${h}h ${m}m ${s % 60}s`;
 }
 
-function category(title, rows) {
-  return [`╭─〔 ${title} 〕`, ...rows.map(row => `│ ${row}`), "╰────────────"].join("\n");
-}
-
-async function menuCommand({ sock, chat, reply, settings, commandCount = 0 }) {
-  const prefix = settings?.prefix || config.PREFIX || ".";
-  const mode = String(settings?.bot_mode || config.DEFAULT_MODE || "PUBLIC").toUpperCase();
-  const text = [
-    `👑 *${config.BOT_NAME || "SHAHZAD MD"}* 👑`,
-    `🤖 Bot: ${config.BOT_NAME || "SHAHZAD MD"}`,
-    `👑 Owner: ${config.OWNER_NAME || "SHAHZAD ZAKHMI 007"}`,
-    `⏱️ Uptime: ${uptimeText()}`,
-    `🌐 Mode: ${mode}`,
-    `⚙️ Prefix: ${prefix}`,
-    `📊 Commands used: ${commandCount}`,
-    `🕒 Time: ${new Intl.DateTimeFormat("en-PK", { timeZone: config.TIMEZONE || "Asia/Karachi", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }).format(new Date())}`,
+function section(title, commands) {
+  return [
     "",
-    category("⚡ GENERAL", [
-      `👑 ${prefix}menu`, `🏓 ${prefix}ping`, `💚 ${prefix}alive`,
-      `🕒 ${prefix}time`, `📅 ${prefix}date`, `😄 ${prefix}joke`,
-      `✒️ ${prefix}shayari`, `🧠 ${prefix}fact`, `🎲 ${prefix}dice`,
-      `🪙 ${prefix}coin`
-    ]),
-    category("🎙️ VOICE", [
-      `🎤 ${prefix}me`, `❤️ ${prefix}love @member`, `👑 ${prefix}owner`
-    ]),
-    category("⚙️ SETTINGS", [
-      `🌍 ${prefix}mode public`, `🔒 ${prefix}mode private`,
-      `📊 ${prefix}status`, `🩺 ${prefix}health`
-    ]),
-    category("👥 GROUP", [
-      `📣 ${prefix}tagall`, `🫥 ${prefix}hidetag`,
-      `👮 ${prefix}admins`, `ℹ️ ${prefix}groupinfo`,
-      `🥾 ${prefix}kick`, `⬆️ ${prefix}promote`, `⬇️ ${prefix}demote`,
-      `🔇 ${prefix}mute`, `🔊 ${prefix}unmute`,
-      `🔗 ${prefix}antilink on/off`, `🌸 ${prefix}welcome on/off`,
-      `✨ ${prefix}react on/off`, `😂 ${prefix}funnyreact on/off`
-    ]),
-    category("🎨 MEDIA", [
-      `🖼️ ${prefix}sticker`, `🔊 ${prefix}soundsticker`,
-      `🗂️ ${prefix}media`, `ℹ️ ${prefix}mediainfo`
-    ]),
-    category("🎵 MUSIC & MOVIE", [
-      `🎧 ${prefix}play song name`, `🎬 ${prefix}play video song name`,
-      `🍿 ${prefix}movie name`
-    ]),
-    category("🤖 AI & SUPPORT", [
-      `🧠 ${prefix}ai question`, `🐞 ${prefix}bug details`
-    ]),
-    category("🧰 TEXT TOOLS", [
-      `🔠 ${prefix}upper text`, `🔡 ${prefix}lower text`,
-      `↩️ ${prefix}reverse text`, `🔢 ${prefix}count text`,
-      `🔐 ${prefix}encode text`, `🔓 ${prefix}decode text`,
-      `🆔 ${prefix}uuid`, `🎯 ${prefix}random`
-    ]),
-    config.CHANNEL_URL ? `📢 Channel: ${config.CHANNEL_URL}` : "",
-    "_Use group moderation commands only when you have permission. View-once media is not bypassed._"
-  ].filter(Boolean).join("\n");
+    `╭─〔 ${title} 〕`,
+    ...commands.map(x => `│ ${x}`),
+    "╰──────────────"
+  ].join("\n");
+}
 
-  await reply(text);
+async function menuCommand({
+  sock, chat, reply, settings, commandCount = 0
+}) {
+  const prefix = settings?.prefix || config.PREFIX || ".";
+  const mode = String(
+    settings?.bot_mode || config.DEFAULT_MODE || "PUBLIC"
+  ).toUpperCase();
 
-  if (sock && chat && fs.existsSync(MENU_VOICE)) {
-    try {
+  const text = [
+    `👑 *${config.BOT_NAME}* 🇵🇰`,
+    "",
+    "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+    "✨ Welcome to SHAHZAD MD ✨",
+    "",
+    "━━━━━━━━━━━━━━━━━━",
+    "📊 *SYSTEM INFO*",
+    "━━━━━━━━━━━━━━━━━━",
+    `🤖 BOT NAME : ${config.BOT_NAME}`,
+    `👑 OWNER : ${config.OWNER_NAME}`,
+    `⏱️ UPTIME : ${uptimeText()}`,
+    `🌐 MODE : ${mode}`,
+    `⚙️ PREFIX : ${prefix}`,
+    `📦 VERSION : ${config.VERSION}`,
+    `📊 COMMANDS USED : ${commandCount}`,
+    `💻 PLATFORM : ${os.platform()}`,
+    `🧠 RAM : ${(process.memoryUsage().rss / 1048576).toFixed(1)} MB`,
+    `🟢 STATUS : ACTIVE`,
+    "",
+    "━━━━━━━━━━━━━━━━━━",
+    "           ✦ MAIN MENU ✦",
+    "━━━━━━━━━━━━━━━━━━",
+
+    section("👑 GENERAL MENU", [
+      `${prefix}menu`,
+      `${prefix}help`,
+      `${prefix}ping`,
+      `${prefix}alive`,
+      `${prefix}time`,
+      `${prefix}date`,
+      `${prefix}joke`,
+      `${prefix}shayari`,
+      `${prefix}fact`,
+      `${prefix}quote`,
+      `${prefix}dice`,
+      `${prefix}coin`
+    ]),
+
+    section("🎵 MUSIC & VIDEO", [
+      `${prefix}play song name`,
+      `${prefix}song song name`,
+      `${prefix}play video song name`,
+      `${prefix}playvideo song name`,
+      `${prefix}video song name`,
+      `${prefix}movie movie name`
+    ]),
+
+    section("🎨 MEDIA MENU", [
+      `${prefix}sticker`,
+      `${prefix}s`,
+      `${prefix}soundsticker`,
+      `${prefix}media`,
+      `${prefix}mediainfo`,
+      `${prefix}vv`
+    ]),
+
+    section("👥 GROUP MENU", [
+      `${prefix}tagall`,
+      `${prefix}hidetag`,
+      `${prefix}admins`,
+      `${prefix}groupinfo`,
+      `${prefix}kick`,
+      `${prefix}promote`,
+      `${prefix}demote`,
+      `${prefix}mute`,
+      `${prefix}unmute`
+    ]),
+
+    section("⚙️ GROUP SETTINGS", [
+      `${prefix}antilink on`,
+      `${prefix}antilink off`,
+      `${prefix}welcome on`,
+      `${prefix}welcome off`,
+      `${prefix}react on`,
+      `${prefix}react off`,
+      `${prefix}funnyreact on`,
+      `${prefix}funnyreact off`
+    ]),
+
+    section("🤖 AI & SUPPORT", [
+      `${prefix}ai question`,
+      `${prefix}bug details`
+    ]),
+
+    section("🧰 TEXT TOOLS", [
+      `${prefix}upper text`,
+      `${prefix}lower text`,
+      `${prefix}reverse text`,
+      `${prefix}trim text`,
+      `${prefix}count text`,
+      `${prefix}encode text`,
+      `${prefix}decode text`,
+      `${prefix}uuid`,
+      `${prefix}random`,
+      `${prefix}calc 10+10`
+    ]),
+
+    section("👑 OWNER MENU", [
+      `${prefix}owner`,
+      `${prefix}owner status`,
+      `${prefix}owner health`,
+      `${prefix}mode public`,
+      `${prefix}mode private`,
+      `${prefix}forward`
+    ]),
+
+    "",
+    "━━━━━━━━━━━━━━━━━━",
+    "📢 *OFFICIAL CHANNEL*",
+    config.CHANNEL_URL,
+    "",
+    "💚 Powered by SHAHZAD ZAKHMI 007",
+    "━━━━━━━━━━━━━━━━━━",
+    "_Enjoy using SHAHZAD MD BOT_"
+  ].join("\n");
+
+  try {
+    if (sock && chat && fs.existsSync(MENU_IMAGE)) {
       await sock.sendMessage(chat, {
-        audio: fs.readFileSync(MENU_VOICE),
-        mimetype: "audio/mpeg",
-        ptt: false
+        image: fs.readFileSync(MENU_IMAGE),
+        caption: text
       });
-    } catch (error) {
-      console.error("Menu voice failed:", error.message);
+    } else {
+      await reply(text);
     }
+  } catch (error) {
+    console.error("Menu image error:", error.message);
+    await reply(text);
   }
 }
 
