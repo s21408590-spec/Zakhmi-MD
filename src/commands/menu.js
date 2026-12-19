@@ -1,32 +1,52 @@
-const config = require("../config");
-const os = require("os");
+const config = require('../config');
+const fs = require('fs');
+const path = require('path');
 
-function fmtUptime(value) {
-  const s = Math.max(0, Math.floor(value || 0));
-  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+const AUDIO_DIR = path.join(__dirname, 'media', 'me');
+const MENU_VOICE = path.join(AUDIO_DIR, 'AUD-20261212-WA0052.mp3');
+
+function uptimeText() {
+  const total = Math.floor(process.uptime());
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${h}h ${m}m ${s}s`;
 }
+
 function category(title, rows) {
-  return [`╭─〔 ${title} 〕`, ...rows.map(x => `│ ${x}`), "╰────────────"].join("\n");
+  return [`╭─〔 ${title} 〕`, ...rows.map(row => `│ ${row}`), '╰────────────'].join('\n');
 }
-async function menuCommand({ sock, chat, reply, settings, commandCount }) {
-  const p = settings?.prefix || config.PREFIX || ".";
-  const name = settings?.bot_name || config.BOT_NAME || "SHAHZAD ZAKHMI 007";
-  const time = new Intl.DateTimeFormat("en-PK", { timeZone: config.TIMEZONE || "Asia/Karachi", hour: "2-digit", minute: "2-digit", hour12: true }).format(new Date());
+
+async function menuCommand({ sock, chat, reply }) {
+  const prefix = config.PREFIX || '.';
   const text = [
-    `⚡👑 *${name}* 👑⚡`,
-    `🤖 Bot: ${name}  |  👑 Owner: ${config.OWNER_NAME || "SHAHZAD MD"}`,
-    `⏱️ Uptime: ${fmtUptime(process.uptime())}  |  📚 Commands: ${commandCount || 0}`,
-    `🌐 Mode: ${String(settings?.bot_mode || config.DEFAULT_MODE || "PUBLIC").toUpperCase()}  |  🕒 ${time}`,
-    "",
-    category("🌟 GENERAL", [`📖 ${p}menu`, `🏓 ${p}ping`, `🟢 ${p}alive`, `👤 ${p}me`, `🕒 ${p}time`, `📅 ${p}date`]),
-    category("👥 GROUP", [`🏷️ ${p}tagall`, `🙈 ${p}hidetag`, `👮 ${p}admins`, `ℹ️ ${p}groupinfo`, `🥾 ${p}kick`, `⬆️ ${p}promote`, `⬇️ ${p}demote`]),
-    category("🛡️ PROTECTION", [`🔗 ${p}antilink on/off`, `👋 ${p}welcome on/off`, `💗 ${p}react on/off`]),
-    category("🎨 MEDIA", [`🖼️ ${p}s`, `🔊 ${p}soundsticker`, `📎 ${p}media`, `🎵 ${p}play song name`, `🎬 ${p}play video name`, `🍿 ${p}movie name`]),
-    category("🎉 FUN & TEXT", [`😄 ${p}joke`, `✒️ ${p}shayari`, `💬 ${p}quote`, `🧠 ${p}fact`, `🎲 ${p}dice`, `🪙 ${p}coin`, `🔠 ${p}upper text`, `🔡 ${p}lower text`, `🔁 ${p}reverse text`]),
-    "",
-    "_مزید کمانڈز دیکھنے کے لیے WhatsApp کا Read more کھولیں۔_",
-    config.CHANNEL_URL ? `📢 Channel: ${config.CHANNEL_URL}` : ""
-  ].filter(Boolean).join("\n");
+    `👑 *${config.BOT_NAME || 'SHAHZAD MD'}* 👑`,
+    `🤖 Bot: ${config.BOT_NAME || 'SHAHZAD MD'}`,
+    `👑 Owner: ${config.OWNER_NAME || 'SHAHZAD ZAKHMI 007'}`,
+    `⏱️ Uptime: ${uptimeText()}`,
+    `🌐 Mode: ${String(config.DEFAULT_MODE || 'PUBLIC').toLowerCase()}`,
+    `⚙️ Prefix: ${prefix}`,
+    `🕒 Time: ${new Intl.DateTimeFormat('en-PK', { timeZone: config.TIMEZONE || 'Asia/Karachi', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).format(new Date())}`,
+    '',
+    category('⚡ GENERAL', [`👑 ${prefix}menu`, `🏓 ${prefix}ping`, `💚 ${prefix}alive`]),
+    category('🎙️ VOICE', [`🎤 ${prefix}me`, `❤️ ${prefix}love @member`, `👑 ${prefix}owner`]),
+    category('⚙️ SETTINGS', [`🌍 ${prefix}mode public`, `🔒 ${prefix}mode private`, `📊 ${prefix}status`, `🩺 ${prefix}health`]),
+    category('👥 GROUP', [`📣 ${prefix}tagall`, `🫥 ${prefix}hidetag`, `👮 ${prefix}admins`, `ℹ️ ${prefix}groupinfo`, `🥾 ${prefix}kick`, `⬆️ ${prefix}promote`, `⬇️ ${prefix}demote`, `🔇 ${prefix}mute`, `🔊 ${prefix}unmute`]),
+    category('🎨 MEDIA', [`🖼️ ${prefix}sticker`, `🔊 ${prefix}soundsticker`, `🗂️ ${prefix}media`, `ℹ️ ${prefix}mediainfo`]),
+    category('🎵 MUSIC & MOVIE', [`🎧 ${prefix}play song name`, `🎬 ${prefix}play video name`, `🍿 ${prefix}movie name`]),
+    category('🤖 AI & SUPPORT', [`🧠 ${prefix}ai question`, `🐞 ${prefix}bug details`]),
+    config.CHANNEL_URL ? `📢 Channel: ${config.CHANNEL_URL}` : '',
+    '_More commands appear under Read more. Use only commands listed as supported by this bot._'
+  ].filter(Boolean).join('\n');
+
   await reply(text);
+  if (fs.existsSync(MENU_VOICE)) {
+    await sock.sendMessage(chat, {
+      audio: fs.readFileSync(MENU_VOICE),
+      mimetype: 'audio/mpeg',
+      ptt: false
+    });
+  }
 }
+
 module.exports = menuCommand;
