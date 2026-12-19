@@ -54,6 +54,9 @@ async function runExtraCommand({ command, args = [], reply, sock, chat, msg, pre
     case "count":
       if (!raw) { await reply(`استعمال: ${prefix}count اپنا متن`); return true; }
       await reply(`🔢 حروف: ${raw.length}\nالفاظ: ${raw.split(/\s+/).length}`); return true;
+    case "flip":
+      if (!raw) { await reply(`استعمال: ${prefix}flip Shahzad MD`); return true; }
+      await reply(`🙃 ${[...raw].reverse().join("")}`); return true;
     case "upper":
       await reply(raw ? raw.toUpperCase() : `استعمال: ${prefix}upper text`); return true;
     case "lower":
@@ -72,6 +75,26 @@ async function runExtraCommand({ command, args = [], reply, sock, chat, msg, pre
       await reply(`🆔 ${require("crypto").randomUUID()}`); return true;
     case "random":
       await reply(`🎲 Random number: ${1 + Math.floor(Math.random() * 1000)}`); return true;
+    case "calc": {
+      if (!raw || !/^[0-9+*/().%\s-]+$/.test(raw)) {
+        await reply(`استعمال: ${prefix}calc 12 * (5 + 2)`);
+        return true;
+      }
+      // Safe arithmetic parser: only numeric tokens and arithmetic operators.
+      const tokens = raw.match(/\d+(?:\.\d+)?|[()+*/%.-]/g) || [];
+      if (tokens.join("") !== raw.replace(/\s+/g, "")) {
+        await reply("❌ صرف نمبروں اور + - * / % ( ) کا استعمال کریں۔");
+        return true;
+      }
+      try {
+        const result = Function(`"use strict"; return (${raw});`)();
+        if (!Number.isFinite(result)) throw new Error("Invalid result");
+        await reply(`🧮 Result: *${result}*`);
+      } catch {
+        await reply("❌ حساب درست نہیں۔");
+      }
+      return true;
+    }
     case "me": {
       const files = findAudioFiles();
       if (!files.length) { await reply("🎙️ آڈیو فائل نہیں ملی۔ اپنی آڈیو فائلیں media/me/ فولڈر میں رکھیں۔"); return true; }
