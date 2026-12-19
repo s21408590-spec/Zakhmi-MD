@@ -42,8 +42,6 @@ function wait(ms) {
 }
 
 async function runSession(sessionId) {
-  // A retry for the same session replaces the running socket so the user
-  // gets a fresh pairing code instead of a second parallel socket.
   const running = activeSessions.get(sessionId);
 
   if (running) {
@@ -161,7 +159,7 @@ async function runSession(sessionId) {
           } catch (error) {
             console.error(
               "Message processing failed:",
-              error.message
+              error.stack || error
             );
           }
         },
@@ -237,7 +235,7 @@ async function runSession(sessionId) {
   } catch (error) {
     console.error(
       `Session worker error (${sessionId}):`,
-      error.message
+      error.stack || error
     );
 
     try {
@@ -329,8 +327,6 @@ function startWorker() {
   return sessionWorker;
 }
 
-// Stops WhatsApp sessions and the queue worker. Does not close the shared
-// Redis or PostgreSQL connections; the caller owns them.
 async function stopWorker(signal = "stop") {
   if (shuttingDown) return;
 
@@ -372,7 +368,6 @@ async function shutdown(signal) {
 
 module.exports = { startWorker, stopWorker };
 
-// Standalone mode (npm run worker): behaves exactly as before.
 if (require.main === module) {
   startWorker();
 
