@@ -7,10 +7,15 @@ function normalizeNumber(number = "") {
 
 const config = {
   BOT_NAME: process.env.BOT_NAME || "SHAHZAD MD",
-  OWNER_NAME: process.env.OWNER_NAME || "Shahzad Zakhmi 007",
-  DASHBOARD_NAME: process.env.DASHBOARD_NAME || "SHAHZAD MD",
+
+  OWNER_NAME:
+    process.env.OWNER_NAME || "Shahzad Zakhmi 007",
+
+  DASHBOARD_NAME:
+    process.env.DASHBOARD_NAME || "SHAHZAD MD",
 
   PREFIX: process.env.BOT_PREFIX || ".",
+
   VERSION: process.env.BOT_VERSION || "007 V2.0",
 
   OWNER_NUMBER: normalizeNumber(
@@ -20,8 +25,10 @@ const config = {
   DEFAULT_MODE:
     (process.env.DEFAULT_MODE || "PUBLIC").toUpperCase(),
 
-  TIMEZONE: process.env.TIMEZONE || "Asia/Karachi",
+  TIMEZONE:
+    process.env.TIMEZONE || "Asia/Karachi",
 
+  // OFFICIAL WHATSAPP CHANNEL
   CHANNEL_URL:
     process.env.OFFICIAL_CHANNEL_URL ||
     "https://whatsapp.com/channel/0029Vb9kgmeld7nQ2BCcte22",
@@ -30,12 +37,20 @@ const config = {
     process.env.CHANNEL_JID ||
     "120363412390960714@newsletter",
 
-  DP_URL: process.env.OFFICIAL_DP_URL || "",
+  // BOT PROFILE PICTURE
+  DP_URL:
+    process.env.OFFICIAL_DP_URL || "",
 
-  SESSION_ID: process.env.SESSION_ID || "",
+  // SESSION
+  SESSION_ID:
+    process.env.SESSION_ID || "",
 
-  PORT: Number(process.env.PORT || 3000),
-  LOG_LEVEL: process.env.LOG_LEVEL || "info"
+  // SERVER
+  PORT:
+    Number(process.env.PORT || 3000),
+
+  LOG_LEVEL:
+    process.env.LOG_LEVEL || "info"
 };
 
 module.exports = config;
