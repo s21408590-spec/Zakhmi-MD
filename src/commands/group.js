@@ -83,7 +83,7 @@ async function groupCommand({
     const mentions = participants.map(p => p.id);
     const label = args.join(" ") || "Attention Everyone!";
     return sock.sendMessage(chat, {
-      text: `📢 ${label}\n\n` + mentions.map(id => "┃ @" + id.split("@")[0]).join("\\n"),
+      text: `📢 ${label}\n\n` + mentions.map(id => "┃ @" + id.split("@")[0]).join("\n"),
       mentions
     }, { quoted: msg });
   }
