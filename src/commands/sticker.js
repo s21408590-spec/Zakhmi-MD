@@ -1,5 +1,3 @@
-// GitHub destination: src/commands/sticker.js
-
 const {
   downloadMediaMessage
 } = require("@whiskeysockets/baileys");
@@ -38,13 +36,9 @@ function runFFmpeg(input, output, options) {
 
 function unwrapMessageContent(message) {
   let content = message || {};
-  // WhatsApp can wrap media in ephemeral and view-once containers.
   for (let i = 0; i < 8; i += 1) {
     const next =
       content.ephemeralMessage?.message ||
-      content.viewOnceMessage?.message ||
-      content.viewOnceMessageV2?.message ||
-      content.viewOnceMessageV2Extension?.message ||
       content.documentWithCaptionMessage?.message;
     if (!next) break;
     content = next;
@@ -112,7 +106,6 @@ function checkVideoAudio(input) {
   });
 }
 
-// Normal image / animated video sticker
 async function createNormalSticker({
   sock,
   chat,
@@ -203,7 +196,6 @@ async function createNormalSticker({
   }
 }
 
-// Real WhatsApp Sound Sticker
 async function createSoundSticker({
   sock,
   chat,
@@ -257,7 +249,6 @@ async function createSoundSticker({
       );
     }
 
-    // Use first 10 seconds for the sound sticker.
     await runFFmpeg(input, trimmed, [
       "-t " + SOUND_SECONDS,
       "-map 0:v:0",
@@ -275,7 +266,6 @@ async function createSoundSticker({
       throw new Error("Trimmed video was not created");
     }
 
-    // Native Sound Sticker package
     const soundSticker = await import("wa-sound-sticker");
 
     if (typeof soundSticker.sendSoundSticker !== "function") {
@@ -315,7 +305,6 @@ async function createSoundSticker({
   }
 }
 
-// Main command
 async function stickerCommand(context) {
   const {
     sock,
