@@ -1,3 +1,4 @@
+
 const pino = require("pino");
 
 const { createAuthStore } = require("./auth-store");
@@ -8,17 +9,16 @@ const {
 
 const logger = pino({ level: "silent" });
 
-// One live socket per session in this process. A second socket on the same
-// credentials makes WhatsApp deliver every message to both, so every command
-// would run twice.
 const liveSockets = new Map();
 
 function endSocket(socket) {
   try {
-    socket.ev.removeAllListeners();
-    socket.end(undefined);
+    if (socket?.ev) {
+      socket.ev.removeAllListeners();
+    }
+    socket?.end?.(undefined);
   } catch (error) {
-    console.error("Socket close error:", error.message);
+    console.error("Socket close error:", error);
   }
 }
 
@@ -52,22 +52,23 @@ async function connectWhatsAppSession({
     baileys.default?.DisconnectReason;
 
   if (typeof makeWASocket !== "function") {
-    throw new Error(
-      "Baileys socket function is unavailable."
-    );
+    throw new Error("Baileys socket function is unavailable.");
   }
 
-  // The multi-user worker must install the sound-sticker protobuf codec on
-  // every socket process. The legacy single-user connection already did this,
-  // but the production worker path previously skipped it.
   if (baileys.proto) {
     try {
       const soundSticker = await import("wa-sound-sticker");
-      if (typeof soundSticker.installSoundStickerCodec === "function") {
+
+      if (
+        typeof soundSticker.installSoundStickerCodec === "function"
+      ) {
         soundSticker.installSoundStickerCodec(baileys.proto);
       }
     } catch (error) {
-      console.error("Sound-sticker codec could not be installed:", error.message);
+      console.error(
+        "Sound-sticker codec could not be installed:",
+        error.message
+      );
     }
   }
 
@@ -79,6 +80,7 @@ async function connectWhatsAppSession({
     console.log(
       `Replacing existing socket for session ${sessionId}`
     );
+
     liveSockets.delete(sessionId);
     endSocket(previous);
   }
@@ -86,16 +88,10 @@ async function connectWhatsAppSession({
   const socket = makeWASocket({
     auth: auth.state,
     logger,
-
     printQRInTerminal: false,
     markOnlineOnConnect: false,
     syncFullHistory: false,
-
-    browser: [
-      "SHAHZAD MD",
-      "Chrome",
-      "1.0.0"
-    ]
+    browser: ["SHAHZAD MD", "Chrome", "1.0.0"]
   });
 
   liveSockets.set(sessionId, socket);
@@ -109,33 +105,28 @@ async function connectWhatsAppSession({
     resolveClosed = resolve;
   });
 
-  // Save WhatsApp authentication data.
   socket.ev.on("creds.update", async () => {
     try {
       await auth.saveCreds();
     } catch (error) {
-      console.error(
-        "Auth save failed:",
-        error.message
-      );
+      console.error("Auth save failed:", error);
     }
   });
 
-  // Receive incoming WhatsApp messages.
-  socket.ev.on("messages.upsert", async (update) => {
-    try {
-      if (closed) return;
+  socket.ev.on("messages.upsert", async update => {
+    if (closed) return;
 
+    try {
       if (!update || !Array.isArray(update.messages)) {
         return;
       }
 
-      if (typeof onMessage !== "function") {
+      if (update.type !== "notify") {
         return;
       }
 
-      // Ignore historical sync messages.
-      if (update.type !== "notify") {
+      if (typeof onMessage !== "function") {
+        console.error("Message handler is not available.");
         return;
       }
 
@@ -144,59 +135,90 @@ async function connectWhatsAppSession({
     } catch (error) {
       console.error(
         "Incoming message event error:",
-        error.message
+        error.stack || error
       );
     }
   });
 
-  // Request a phone-number pairing code after the socket has had time to
-  // initialise. Waiting for update.qr alone is unreliable across Baileys
-  // versions and was the cause of pairing pages waiting indefinitely.
   async function requestCodeOnce() {
     if (
-      closed || pairingRequested || !phoneNumber ||
+      closed ||
+      pairingRequested ||
+      !phoneNumber ||
       auth.state.creds.registered
-    ) return;
+    ) {
+      return;
+    }
 
     pairingRequested = true;
+
     try {
       if (typeof socket.requestPairingCode !== "function") {
-        throw new Error("This Baileys build does not support pairing codes.");
+        throw new Error(
+          "This Baileys build does not support pairing codes."
+        );
       }
+
       const code = await socket.requestPairingCode(phoneNumber);
+
       if (!closed && typeof onPairingCode === "function") {
         await onPairingCode(code);
       }
+
     } catch (error) {
       pairingRequested = false;
-      console.error("Pairing code request failed:", error.message);
+
+      console.error(
+        "Pairing code request failed:",
+        error.stack || error
+      );
+
       try {
-        await updateSessionStatus(sessionId, "error", workerId);
-      } catch {}
+        await updateSessionStatus(
+          sessionId,
+          "error",
+          workerId
+        );
+      } catch (statusError) {
+        console.error(
+          "Session status update failed:",
+          statusError.message
+        );
+      }
+
       if (typeof onStatus === "function") {
-        try { await onStatus("error"); } catch {}
+        try {
+          await onStatus("error");
+        } catch (statusError) {
+          console.error("Status callback failed:", statusError);
+        }
       }
     }
   }
 
-  // The short delay lets the websocket initialise before requestPairingCode.
   if (phoneNumber && !auth.state.creds.registered) {
     pairingTimer = setTimeout(requestCodeOnce, 1500);
-    if (pairingTimer.unref) pairingTimer.unref();
   }
 
-  // Group participant events (welcome messages).
-  socket.ev.on("group-participants.update", async (event) => {
-    if (closed || typeof onGroupParticipantsUpdate !== "function") return;
+  socket.ev.on("group-participants.update", async event => {
+    if (
+      closed ||
+      typeof onGroupParticipantsUpdate !== "function"
+    ) {
+      return;
+    }
+
     try {
       await onGroupParticipantsUpdate(event);
     } catch (error) {
-      console.error("Group participant event error:", error.message);
+      console.error(
+        "Group participant event error:",
+        error.stack || error
+      );
     }
   });
 
-  // Connection and pairing events.
-  socket.ev.on("connection.update", async (update) => {
+  socket.ev.on("connection.update", async update => {
     try {
       if (update.connection === "open" && pairingTimer) {
         clearTimeout(pairingTimer);
@@ -225,10 +247,13 @@ async function connectWhatsAppSession({
         if (typeof onStatus === "function") {
           await onStatus("connected");
         }
+
+        console.log(`WhatsApp connected: ${sessionId}`);
       }
 
       if (update.connection === "close") {
         closed = true;
+
         if (pairingTimer) {
           clearTimeout(pairingTimer);
           pairingTimer = null;
@@ -248,6 +273,12 @@ async function connectWhatsAppSession({
         const status = loggedOut
           ? "logged_out"
           : "disconnected";
+
+        console.error(
+          "WhatsApp connection closed:",
+          statusCode,
+          update.lastDisconnect?.error?.message || ""
+        );
 
         await updateSessionStatus(
           sessionId,
@@ -269,13 +300,15 @@ async function connectWhatsAppSession({
     } catch (error) {
       console.error(
         "WhatsApp connection event error:",
-        error.message
+        error.stack || error
       );
 
       if (typeof onStatus === "function") {
         try {
           await onStatus("error");
-        } catch {}
+        } catch (statusError) {
+          console.error("Status callback failed:", statusError);
+        }
       }
     }
   });
@@ -291,6 +324,7 @@ async function connectWhatsAppSession({
       if (closed) return;
 
       closed = true;
+
       if (pairingTimer) {
         clearTimeout(pairingTimer);
         pairingTimer = null;
@@ -306,14 +340,7 @@ async function connectWhatsAppSession({
         loggedOut: false
       });
 
-      try {
-        socket.end(undefined);
-      } catch (error) {
-        console.error(
-          "Socket close error:",
-          error.message
-        );
-      }
+      endSocket(socket);
     }
   };
 }
